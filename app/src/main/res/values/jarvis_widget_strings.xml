@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jarvis_widget_desc">Jarvis: o que vem por aí e o que fazer</string>
+    <string name="jarvis_widget_casa_desc">Jarvis + casa do robô: agenda, tarefas e o quarto animado</string>
+    <string name="jarvis_widget_casa_sozinho_desc">Casa do robô: o quarto animado na tela inicial</string>
+</resources>

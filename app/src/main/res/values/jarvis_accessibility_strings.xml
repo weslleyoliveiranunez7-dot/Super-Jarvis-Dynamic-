@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jarvis_accessibility_description">Permite ao Jarvis ler a tela, clicar, digitar e rolar em outros apps quando você pedir por voz. Nunca atua em apps de banco nem em botões de pagamento.</string>
+</resources>
