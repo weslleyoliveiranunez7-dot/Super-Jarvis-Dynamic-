@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/jarvis_widget_bg"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <!-- em cima: bolinha à esquerda e 3 linhas à direita (mesmos ids do widget normal) -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <FrameLayout
+            android:id="@+id/w_orb"
+            android:layout_width="56dp"
+            android:layout_height="match_parent"
+            android:gravity="center">
+            <ViewFlipper
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:layout_gravity="center"
+                android:autoStart="true"
+                android:flipInterval="110">
+                <ImageView android:layout_width="56dp" android:layout_height="56dp" android:src="@drawable/jarvis_orb_00" />
+                <ImageView android:layout_width="56dp" android:layout_height="56dp" android:src="@drawable/jarvis_orb_01" />
+                <ImageView android:layout_width="56dp" android:layout_height="56dp" android:src="@drawable/jarvis_orb_02" />
+                <ImageView android:layout_width="56dp" android:layout_height="56dp" android:src="@drawable/jarvis_orb_03" />
+                <ImageView android:layout_width="56dp" android:layout_height="56dp" android:src="@drawable/jarvis_orb_04" />
+                <ImageView android:layout_width="56dp" android:layout_height="56dp" android:src="@drawable/jarvis_orb_05" />
+                <ImageView android:layout_width="56dp" android:layout_height="56dp" android:src="@drawable/jarvis_orb_06" />
+                <ImageView android:layout_width="56dp" android:layout_height="56dp" android:src="@drawable/jarvis_orb_07" />
+                <ImageView android:layout_width="56dp" android:layout_height="56dp" android:src="@drawable/jarvis_orb_08" />
+                <ImageView android:layout_width="56dp" android:layout_height="56dp" android:src="@drawable/jarvis_orb_09" />
+                <ImageView android:layout_width="56dp" android:layout_height="56dp" android:src="@drawable/jarvis_orb_10" />
+                <ImageView android:layout_width="56dp" android:layout_height="56dp" android:src="@drawable/jarvis_orb_11" />
+                <ImageView android:layout_width="56dp" android:layout_height="56dp" android:src="@drawable/jarvis_orb_12" />
+                <ImageView android:layout_width="56dp" android:layout_height="56dp" android:src="@drawable/jarvis_orb_13" />
+                <ImageView android:layout_width="56dp" android:layout_height="56dp" android:src="@drawable/jarvis_orb_14" />
+                <ImageView android:layout_width="56dp" android:layout_height="56dp" android:src="@drawable/jarvis_orb_15" />
+            </ViewFlipper>
+        </FrameLayout>
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:orientation="vertical">
+                <TextView
+                    android:id="@+id/w_tag1"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    android:text="JARVIS"
+                    android:textColor="#22D3EE"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/w_txt1"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="2"
+                    android:text="..."
+                    android:textColor="#E6F7FF"
+                    android:textSize="13sp" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:orientation="vertical">
+                <TextView
+                    android:id="@+id/w_tag2"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    android:text="JARVIS"
+                    android:textColor="#22D3EE"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/w_txt2"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="2"
+                    android:text="..."
+                    android:textColor="#E6F7FF"
+                    android:textSize="13sp" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:orientation="vertical">
+                <TextView
+                    android:id="@+id/w_tag3"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    android:text="JARVIS"
+                    android:textColor="#22D3EE"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/w_txt3"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="2"
+                    android:text="..."
+                    android:textColor="#E6F7FF"
+                    android:textSize="13sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- embaixo: a casa do robô animada -->
+    <ViewFlipper
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="6dp"
+        android:layout_weight="1"
+        android:autoStart="true"
+        android:flipInterval="450">
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/jarvis_casa_00" />
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/jarvis_casa_01" />
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/jarvis_casa_02" />
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/jarvis_casa_03" />
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/jarvis_casa_04" />
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/jarvis_casa_05" />
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/jarvis_casa_06" />
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/jarvis_casa_07" />
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/jarvis_casa_08" />
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/jarvis_casa_09" />
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/jarvis_casa_10" />
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/jarvis_casa_11" />
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/jarvis_casa_12" />
+    </ViewFlipper>
+</LinearLayout>
