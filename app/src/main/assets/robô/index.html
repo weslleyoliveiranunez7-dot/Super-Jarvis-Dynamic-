@@ -1,0 +1,2142 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Robô ao vivo</title>
+<link rel="manifest" href="manifest.json">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#12141c;font-family:system-ui,sans-serif;color:#fff}
+  body>canvas:not(#jogo){display:block;touch-action:none}
+  .box{position:fixed;left:16px;right:16px;padding:10px 14px;border-radius:14px;background:#000a;pointer-events:none}
+  #topo{top:calc(12px + env(safe-area-inset-top));display:flex;justify-content:space-between;font-weight:700}
+  #topo i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff3b3b;margin-right:7px;animation:p 1.4s infinite}
+  #status{white-space:pre-line;bottom:calc(16px + env(safe-area-inset-bottom));text-align:center}
+  @keyframes p{50%{opacity:.25}}
+  #cam{position:fixed;right:16px;top:calc(66px + env(safe-area-inset-top));z-index:2;border:0;border-radius:99px;padding:10px 16px;background:#000a;color:#fff;font:600 14px system-ui}
+  body::after{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,#000a)}
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;border-block:0 solid #000;transition:border-width .6s}
+  body.cinema::before{border-block-width:7vh}
+  .box{z-index:2}
+  #status{bottom:calc(74px + env(safe-area-inset-bottom))}
+  [hidden]{display:none!important}
+  #verDiario{position:fixed;right:16px;top:calc(112px + env(safe-area-inset-top));z-index:2;border:0;border-radius:99px;padding:10px 16px;background:#000a;color:#fff;font:600 14px system-ui}
+  #recados{position:fixed;right:16px;top:calc(158px + env(safe-area-inset-top));z-index:2;border:0;border-radius:99px;padding:10px 16px;background:#000a;color:#fff;font:600 14px system-ui}
+  #verLivros{position:fixed;right:16px;top:calc(204px + env(safe-area-inset-top));z-index:2;border:0;border-radius:99px;padding:10px 16px;background:#000a;color:#fff;font:600 14px system-ui}
+  #livro .opcao{float:none;display:block;width:100%;margin-top:8px;padding:11px;border:1px solid #8a2f3b;border-radius:10px;font:16px Georgia,serif;text-align:left}
+  #livro .par{margin-bottom:12px}
+  #livro{position:fixed;left:16px;right:16px;top:calc(66px + env(safe-area-inset-top));max-width:440px;max-height:70%;overflow:auto;margin:auto;z-index:5;padding:16px 20px;border-radius:6px 16px 16px 6px;border-left:10px solid #8a2f3b;background:#fdf6e3;color:#2b2420;font:16px/1.5 Georgia,serif}
+  #livro h2{margin:0;font-size:20px}
+  #livro h3{margin:14px 0 2px;font-size:15px;color:#8a2f3b}
+  #livro p{margin:0;white-space:pre-line;overflow-wrap:anywhere}
+  #livro button{float:right;border:0;background:none;font-size:20px;color:#2b2420}
+  #abrir{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:3;border:0;border-radius:14px;padding:13px;background:#1f8f6a;color:#fff;font:700 16px system-ui}
+  #aviso{position:fixed;left:16px;right:16px;top:calc(10px + env(safe-area-inset-top));z-index:6;padding:14px 16px;border-radius:14px;background:#fff;color:#111;font-weight:700}
+  #zap{position:fixed;left:0;right:0;bottom:0;height:68%;max-width:520px;margin:auto;z-index:5;display:flex;flex-direction:column;background:#10181a;border-radius:18px 18px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+  #zap header{display:flex;gap:8px;align-items:center;padding:12px 14px;background:#1f8f6a;border-radius:18px 18px 0 0}
+  #zap header b{flex:1}
+  #zap header button{border:0;background:none;color:#fff;font-size:20px;min-width:32px}
+  #zap p{margin:0;padding:8px 14px;font-size:12px;color:#ffd666}
+  #zap #bloqueio{color:#ff8a8a;font-size:14px;font-weight:700;text-align:center;padding:14px}
+  #lista{flex:1;overflow:auto;padding:8px 12px;display:flex;flex-direction:column;gap:8px}
+  .conversa{flex:none;text-align:left;border:0;border-radius:12px;padding:10px 12px;background:#1d282b;color:#fff;font:14px system-ui}
+  .conversa b{display:block}
+  .conversa span{display:block;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nova{font-weight:700;background:#27464a}
+  .bolha{max-width:80%;padding:9px 12px;border-radius:12px;overflow-wrap:anywhere}
+  .pessoa{align-self:flex-end;background:#17664c}
+  .robo{align-self:flex-start;background:#2a3330}
+  #lista small{align-self:flex-end;opacity:.6}
+  #escrever{display:flex;flex-direction:column;gap:6px;padding:10px 12px}
+  #escrever div{display:flex;gap:6px}
+  #escrever input{flex:1;min-width:0;border:0;border-radius:12px;padding:11px;font:16px system-ui}
+  #escrever button{border:0;border-radius:12px;padding:0 16px;background:#1f8f6a;color:#fff;font-weight:700}
+  #jogo{display:none;position:fixed;left:16px;top:calc(66px + env(safe-area-inset-top));z-index:2;width:min(52vw,320px);border:3px solid #15171d;border-radius:10px}
+  #jogo.vendo{display:block}
+  #jogo.vendo.grande{width:min(calc(100vw - 38px),640px)}
+  #balao{position:fixed;left:0;top:0;z-index:3;max-width:min(70vw,300px);padding:9px 13px;border-radius:16px;background:#fff;color:#14161c;font:600 14px/1.3 system-ui;box-shadow:0 4px 18px #0006;pointer-events:none;opacity:0;transition:opacity .25s;transform:translate(-50%,calc(-100% - 12px));overflow-wrap:anywhere}
+  #balao.on{opacity:1}
+  #balao::after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-8px;border:8px solid transparent;border-bottom:0;border-top-color:#fff}
+  #balao.pensando{background:#e9efff;font-style:italic;border-radius:22px}
+  #balao.pensando::after{border-top-color:#e9efff}
+  #verCel{position:fixed;right:16px;top:calc(250px + env(safe-area-inset-top));z-index:2;border:0;border-radius:99px;padding:10px 16px;background:#000a;color:#fff;font:600 14px system-ui}
+  #cel{display:none;position:fixed;left:16px;top:calc(66px + env(safe-area-inset-top));z-index:2;width:min(34vw,180px);border:5px solid #15171d;border-radius:18px}
+  #cel.vendo{display:block}
+  #voz{position:fixed;right:16px;top:calc(296px + env(safe-area-inset-top));z-index:2;border:0;border-radius:99px;padding:10px 16px;background:#000a;color:#fff;font:600 14px system-ui}
+  #album{position:fixed;inset:0;z-index:8;background:#000e;overflow:auto;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-content:flex-start;padding:60px 10px}
+  #album canvas{width:44%;max-width:240px;border:6px solid #fff;border-radius:6px}
+  #gravarVlog{position:fixed;left:16px;right:16px;bottom:calc(130px + env(safe-area-inset-bottom));z-index:4;border:0;border-radius:14px;padding:13px;background:#c13584;color:#fff;font:700 15px system-ui}
+  #verTV{position:fixed;right:16px;top:calc(342px + env(safe-area-inset-top));z-index:2;border:0;border-radius:99px;padding:10px 16px;background:#000a;color:#fff;font:600 14px system-ui}
+  /* nada na tela: tudo se abre tocando nas coisas do quarto */
+  #topo,#cam,#verDiario,#verLivros,#recados,#voz,#verCel,#verTV,#abrir,#cel,#jogo,body.pronto #status{display:none!important}
+  #jogo.aberto{display:block!important;width:min(calc(100vw - 38px),640px)}
+  #adm{position:fixed;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:3;border-radius:99px;padding:8px 14px;background:#000a;color:#fff;font:700 13px system-ui;text-decoration:none}
+  body.visitando #adm{display:none}
+  body.jv #adm,body.jv #visitar,body.jv #status{display:none!important}
+  body.casa #adm,body.casa #visitar{display:none!important}
+  body.casa.pronto #status{display:block!important;left:6px;right:6px;bottom:6px;padding:5px 8px;font-size:11px;border-radius:8px}
+</style>
+</head>
+<body>
+<a id="adm" href="painel.html">⚙️ ADM</a>
+<button id="visitar" hidden></button>
+<div class="box" id="topo"><span><i></i>AO VIVO</span><span id="hora"></span></div>
+<button id="cam">Câmera</button>
+<canvas id="jogo" width="320" height="200" onclick="this.classList.remove('aberto')"></canvas>
+<button id="verDiario">📔 Diário</button>
+<div id="livro" hidden></div>
+<button id="verLivros">📚 Livros</button>
+<button id="recados">💌 Receber recados</button>
+<div id="aviso" hidden></div>
+<div id="balao"></div>
+<button id="voz">🔈 Ligar voz</button>
+<button id="verTV">📺 TV</button>
+<button id="verCel">📱 Celular</button>
+<canvas id="cel" width="180" height="320" title="Abrir o celular"></canvas>
+<button id="abrir">💬 Zap do Robô</button>
+<div id="zap" hidden>
+  <header><button id="voltar" aria-label="Voltar">‹</button><b id="titulo"></b><button id="som" aria-label="Vibração">🔔</button><button id="fechar" aria-label="Fechar">✕</button></header>
+  <p>Conversas públicas: todo mundo pode ler. Não mande nome completo, telefone, endereço nem segredos.</p>
+  <div id="lista"></div>
+  <p id="bloqueio" hidden></p>
+  <form id="escrever" hidden><input id="apelido" maxlength="16" placeholder="Apelido"><div><input id="texto" maxlength="200" placeholder="Mensagem"><button>Enviar</button></div></form>
+</div>
+<div class="box" id="status">Carregando o quarto...</div>
+
+<script>
+  const avisoCarga = m => { const s = document.getElementById('status'); if (s && s.textContent.startsWith('Carregando')) s.textContent = m; };
+  setTimeout(() => avisoCarga('A internet está lenta, ainda carregando...'), 8000);
+  addEventListener('error', e => avisoCarga('Erro ao abrir: ' + e.message));
+  addEventListener('unhandledrejection', () => avisoCarga('Não consegui baixar a biblioteca 3D. Confira a internet e recarregue.'));
+</script>
+<script type="module">
+const CDN = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js';
+const THREE = await import('./three.module.min.js').catch(() => import(CDN)).catch(() => import('https://unpkg.com/three@0.160.0/build/three.module.min.js'));
+/* ===== MODO JARVIS: o app Jarvis abre esta página num pop-up (?jarvis&modo=programar|pesquisar|produzir&texto=...) ===== */
+const JV = (() => { const q = new URLSearchParams(location.search); return {ativo:q.has('jarvis'), modo:q.get('modo') || 'programar', texto:(q.get('texto') || '').slice(0,80), ini:Date.now()/1000, fim:0, alt:false, ult:0, casa:q.has('casa'), leve:q.has('jarvis') || q.has('casa')}; })();   // ?casa = widget da casa do robô (rotina normal, câmera girando, só assistir)
+if (JV.ativo) document.body.classList.add('jv');
+if (JV.casa) document.body.classList.add('casa');
+window.jarvis = {   // o Jarvis (Android) chama isto com evaluateJavascript
+  tarefa(modo, texto){ JV.modo = modo; JV.texto = String(texto || '').slice(0,80); JV.ini = Date.now()/1000; JV.fim = 0; JV.ult = 0; },
+  pronto(){ if (!JV.fim) JV.fim = Date.now()/1000; }
+};
+const Cel = await import('./celular.js');
+const Mente = await import('./cerebro.js');
+const quer = n => Mente.decisao(Math.floor(n/15));
+let mensagens = [];
+let todas = [], estadosConv = {}, perfilAtual = null, carregou = false;   // todas = tudo que chegou; mensagens = só o que o robô enxerga (sem bloqueados)
+
+/* ===== JOGO DE TIRO ===== */
+// TIRO: o joguinho do computador do robô (visto de cima).
+// Cada partida é calculada a partir do seu número, então todo mundo vê a mesma.
+const L = 320, A = 200, PPS = 30, DURACAO = 30;
+
+const CAIXAS = [[70,55,34,22],[216,48,26,40],[140,100,40,20],[66,142,26,30],[220,140,40,20]];
+
+function gerador(semente){
+  let a = semente >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const dentro = (x,y,f=0) => CAIXAS.some(([cx,cy,w,h]) => x > cx-f && x < cx+w+f && y > cy-f && y < cy+h+f);
+function visao(a,b){
+  for (let i=1;i<20;i++) if (dentro(a.x+(b.x-a.x)*i/20, a.y+(b.y-a.y)*i/20)) return false;
+  return true;
+}
+function andar(p,dx,dy){
+  const x = Math.max(8, Math.min(L-8, p.x+dx)), y = Math.max(18, Math.min(A-8, p.y+dy));
+  if (!dentro(x,p.y,6)) p.x = x;
+  if (!dentro(p.x,y,6)) p.y = y;
+}
+
+function criarTiro(numero, habilidade){
+  const r = gerador(Math.imul(numero+1, 2654435761));
+  const inimigos = [];
+  for (let i=0;i<6;i++){
+    let x, y;
+    do { x = 20 + r()*280; y = 22 + r()*90; } while (dentro(x,y,10));
+    inimigos.push({x, y, vida:40, espera:40 + r()*45, lado:r() < .5 ? -1 : 1});
+  }
+  return {r, hab:habilidade, passo:0, fim:null, inimigos, balas:[], faiscas:[],
+          heroi:{x:160, y:178, vida:100, espera:20, lado:1, ang:-Math.PI/2}};
+}
+
+function atirar(j,de,alvo,erro,meu){
+  const ang = Math.atan2(alvo.y-de.y, alvo.x-de.x) + (j.r()-.5)*erro;
+  const v = meu ? 6 : 4.6;
+  j.balas.push({x:de.x, y:de.y, vx:Math.cos(ang)*v, vy:Math.sin(ang)*v, meu});
+  if (meu) de.ang = ang;
+}
+
+function passoTiro(j){
+  if (j.fim) return j;
+  const {heroi:h, r, hab} = j;
+  j.passo++;
+  // o robô escolhe o alvo: o inimigo mais perto, de preferência um que ele enxerga
+  let alvo, melhor = 1e9, ve = false;
+  for (const i of j.inimigos){
+    const v = visao(h,i), d = Math.hypot(i.x-h.x, i.y-h.y) + (v ? 0 : 400);
+    if (d < melhor){ melhor = d; alvo = i; ve = v; }
+  }
+  if (j.passo % 40 === 0 && r() < .5) h.lado *= -1;
+  const dx = alvo.x-h.x, dy = alvo.y-h.y, d = Math.hypot(dx,dy) || 1;
+  let mx = 0, my = 0;
+  const perto = !ve || d > 110 ? 1 : d < 60 ? -1 : 0;
+  mx += dx/d*perto - dy/d*h.lado*.8; my += dy/d*perto + dx/d*h.lado*.8;
+  // desviar das balas: quanto mais treinado, melhor
+  for (const b of j.balas){
+    if (b.meu || Math.hypot(b.x-h.x, b.y-h.y) > 38) continue;
+    const lado = (b.vx*(h.y-b.y) - b.vy*(h.x-b.x)) > 0 ? 1 : -1;
+    mx += -b.vy/4.6*lado*2.5*hab; my += b.vx/4.6*lado*2.5*hab;
+  }
+  const n = Math.hypot(mx,my) || 1, vel = 1.3 + hab*.7;
+  andar(h, mx/n*vel, my/n*vel);
+  if (--h.espera <= 0 && ve){ atirar(j,h,alvo,1.0 - hab*0.93,true); h.espera = 30 - hab*22; }
+
+  for (const i of j.inimigos){
+    const ex = h.x-i.x, ey = h.y-i.y, ed = Math.hypot(ex,ey) || 1, ev = visao(i,h);
+    if (r() < .02) i.lado *= -1;
+    const f = !ev || ed > 90 ? 1 : 0;
+    andar(i, (ex/ed*f - ey/ed*i.lado*.6)*.65, (ey/ed*f + ex/ed*i.lado*.6)*.65);
+    if (--i.espera <= 0 && ev){ atirar(j,i,h,0.2,false); i.espera = 30 + r()*30; }
+  }
+  j.balas = j.balas.filter(b => {
+    b.x += b.vx; b.y += b.vy;
+    if (b.x<0 || b.x>L || b.y<12 || b.y>A || dentro(b.x,b.y)) return false;
+    const atingido = b.meu ? j.inimigos.find(i => Math.hypot(i.x-b.x,i.y-b.y) < 8)
+                           : (Math.hypot(h.x-b.x,h.y-b.y) < 7 ? h : null);
+    if (!atingido) return true;
+    atingido.vida -= b.meu ? 20 : 25;
+    j.faiscas.push({x:b.x, y:b.y, t:j.passo});
+    return false;
+  });
+  j.inimigos = j.inimigos.filter(i => i.vida > 0);
+  j.faiscas = j.faiscas.filter(f => j.passo - f.t < 8);
+  if (!j.inimigos.length) j.fim = 'venceu';
+  else if (h.vida <= 0 || j.passo >= PPS*DURACAO) j.fim = 'perdeu';
+  return j;
+}
+
+/* ===== OUTROS JOGOS: cobrinha e pong ===== */
+const JOGOS = ['Tiro','Cobrinha','Pong'];
+// um jogo por sessão; com ?pc no link eles vão se revezando
+const jogoDe = m => TESTE === '?pc' ? Math.floor(m/2) % 3 : Math.floor(sorte(Math.floor(m/JANELA_PC),91)*3);
+const META = 10;   // maçãs pra vencer na cobrinha
+
+function novaComida(j){
+  let c;
+  do { c = {x:Math.floor(j.r()*32), y:Math.floor(j.r()*18)}; } while (j.cobra.some(q => q.x === c.x && q.y === c.y));
+  j.comida = c;
+}
+function passoCobra(j){
+  if (j.passo % 4) return;
+  const c = j.cobra[0], f = j.comida;
+  const livres = [[1,0],[-1,0],[0,1],[0,-1]].map(([x,y]) => ({x:c.x+x, y:c.y+y}))
+    .filter(q => q.x >= 0 && q.x < 32 && q.y >= 0 && q.y < 18 && !j.cobra.slice(0,-1).some(o => o.x === q.x && o.y === q.y));
+  if (!livres.length){ j.fim = 'perdeu'; return; }
+  const d = q => Math.abs(q.x-f.x) + Math.abs(q.y-f.y);
+  livres.sort((a,b) => d(a)-d(b));
+  // quanto menos treinado, mais ele se distrai
+  const q = j.r() < (1-j.hab)*.25 ? livres[Math.floor(j.r()*livres.length)] : livres[0];
+  j.cobra.unshift(q);
+  if (q.x === f.x && q.y === f.y){
+    if (++j.pontos >= META) j.fim = 'venceu'; else novaComida(j);
+  } else j.cobra.pop();
+}
+
+function sacar(j, dir){
+  j.bola = {x:160, y:106, vx:3.2*dir, vy:(j.r()-.5)*4};
+  j.erro = [(j.r()-.5)*(1-j.hab)*80, (j.r()-.5)*56];
+}
+function passoPong(j){
+  const b = j.bola;
+  b.x += b.vx; b.y += b.vy;
+  if (b.y < 17 || b.y > A-4){ b.vy *= -1; b.y = Math.max(17, Math.min(A-4, b.y)); }
+  j.raq.forEach((y,i) => {
+    const vindo = i ? b.vx > 0 : b.vx < 0;
+    const quer = vindo ? b.y + j.erro[i] : 106;
+    j.raq[i] = Math.max(33, Math.min(A-20, y + Math.max(-3, Math.min(3, quer-y))));
+  });
+  const i = b.vx > 0 ? 1 : 0;
+  if ((i ? b.x >= 304 : b.x <= 16) && Math.abs(b.y - j.raq[i]) < 20 && b.x > 10 && b.x < 310){
+    b.vx = -b.vx*1.04; b.vy = (b.y - j.raq[i])*.18;
+    j.erro = [(j.r()-.5)*(1-j.hab)*80, (j.r()-.5)*56];
+  }
+  if (b.x < 0 || b.x > L){
+    const quem = b.x > L ? 0 : 1;
+    if (++j.placar[quem] >= 3) j.fim = quem ? 'perdeu' : 'venceu';
+    else sacar(j, quem ? -1 : 1);
+  }
+}
+
+function criarPartida(numero, habilidade){
+  const tipo = jogoDe(numero);
+  if (!tipo) return {tipo, ...criarTiro(numero, habilidade)};
+  const j = {tipo, r:gerador(Math.imul(numero+1, 2654435761)), hab:habilidade, passo:0, fim:null};
+  if (tipo === 1){ j.cobra = [{x:8,y:9},{x:7,y:9},{x:6,y:9}]; j.pontos = 0; novaComida(j); }
+  else { j.raq = [106,106]; j.placar = [0,0]; sacar(j, 1); }
+  return j;
+}
+function passo(j){
+  if (!j.tipo) return passoTiro(j);
+  if (j.fim) return j;
+  j.passo++;
+  j.tipo === 1 ? passoCobra(j) : passoPong(j);
+  if (!j.fim && j.passo >= PPS*DURACAO) j.fim = j.tipo === 2 && j.placar[0] > j.placar[1] ? 'venceu' : 'perdeu';
+  return j;
+}
+function desenhar(g, j, nivel){
+  if (!j.tipo) return desenharTiro(g, j, nivel);
+  g.fillStyle = '#10142a'; g.fillRect(0,0,L,A);
+  if (j.tipo === 1){
+    g.fillStyle = '#ff5b4d'; g.fillRect(j.comida.x*10+2, j.comida.y*10+17, 7, 7);
+    j.cobra.forEach((q,i) => { g.fillStyle = i ? '#3fbf5a' : '#a6ff9b'; g.fillRect(q.x*10+1, q.y*10+16, 8, 8); });
+  } else {
+    g.fillStyle = '#fff3';
+    for (let y=18;y<A;y+=14) g.fillRect(159,y,2,7);
+    g.fillStyle = '#3aa0ff'; g.fillRect(8, j.raq[0]-18, 5, 36);
+    g.fillStyle = '#e0483e'; g.fillRect(307, j.raq[1]-18, 5, 36);
+    g.fillStyle = '#fff'; g.fillRect(j.bola.x-3, j.bola.y-3, 6, 6);
+  }
+  g.fillStyle = '#000b'; g.fillRect(0,0,L,13);
+  g.fillStyle = '#fff'; g.font = 'bold 9px monospace'; g.textBaseline = 'middle'; g.textAlign = 'left';
+  g.fillText(j.tipo === 1 ? 'MAÇÃS ' + j.pontos + '/' + META : 'ROBÔ ' + j.placar[0] + ' x ' + j.placar[1] + ' PC', 4, 7);
+  g.fillText('NIVEL ' + nivel, 180, 7);
+  g.textAlign = 'right'; g.fillText(Math.ceil(DURACAO - j.passo/PPS) + 's', L-4, 7);
+  if (j.fim){
+    g.fillStyle = '#000a'; g.fillRect(0,70,L,60);
+    g.textAlign = 'center'; g.font = 'bold 30px monospace';
+    g.fillStyle = j.fim === 'venceu' ? '#5ee06a' : '#ff5b4d';
+    g.fillText(j.fim === 'venceu' ? 'VENCEU!' : 'PERDEU', L/2, 100);
+  }
+}
+
+function resultado(numero, habilidade){
+  const j = criarPartida(numero, habilidade);
+  while (!j.fim) passo(j);
+  return j.fim;
+}
+
+function boneco(g,x,y,ang,cor){
+  g.fillStyle = '#0005'; g.beginPath(); g.ellipse(x+2,y+3,7,5,0,0,7); g.fill();
+  g.save(); g.translate(x,y); g.rotate(ang);
+  g.fillStyle = '#222'; g.fillRect(2,1,11,3);
+  g.fillStyle = cor; g.beginPath(); g.arc(0,0,6.5,0,7); g.fill();
+  g.fillStyle = '#fff9'; g.fillRect(1,-3,3,6);
+  g.restore();
+}
+
+function desenharTiro(g, j, nivel){
+  g.fillStyle = '#3f7d46'; g.fillRect(0,0,L,A);
+  g.fillStyle = '#468a4e';
+  for (let y=12;y<A;y+=24) for (let x=(y%48 ? 24 : 0);x<L;x+=48) g.fillRect(x,y,24,24);
+  for (const [x,y,w,h] of CAIXAS){
+    g.fillStyle = '#0004'; g.fillRect(x+4,y+4,w,h);
+    g.fillStyle = '#b9833f'; g.fillRect(x,y,w,h);
+    g.strokeStyle = '#6e4a1e'; g.lineWidth = 2; g.strokeRect(x+1,y+1,w-2,h-2);
+    g.beginPath(); g.moveTo(x,y); g.lineTo(x+w,y+h); g.stroke();
+  }
+  const h = j.heroi;
+  for (const i of j.inimigos){
+    boneco(g, i.x, i.y, Math.atan2(h.y-i.y, h.x-i.x), '#e0483e');
+    g.fillStyle = '#e0483e'; g.fillRect(i.x-8, i.y-12, i.vida*.4, 2);
+  }
+  if (h.vida > 0) boneco(g, h.x, h.y, h.ang, '#3aa0ff');
+  for (const b of j.balas){ g.fillStyle = b.meu ? '#ffe66b' : '#ff8a5c'; g.fillRect(b.x-1.5,b.y-1.5,3,3); }
+  for (const f of j.faiscas){
+    g.strokeStyle = '#fff'; g.lineWidth = 1; g.beginPath(); g.arc(f.x,f.y,(j.passo-f.t)+2,0,7); g.stroke();
+  }
+  g.fillStyle = '#000b'; g.fillRect(0,0,L,13);
+  g.font = 'bold 9px monospace'; g.textBaseline = 'middle'; g.textAlign = 'left';
+  g.fillStyle = '#fff'; g.fillText('VIDA', 4, 7);
+  g.fillStyle = '#555'; g.fillRect(28,4,60,6);
+  g.fillStyle = h.vida > 35 ? '#5ee06a' : '#ff5b4d'; g.fillRect(28,4,Math.max(0,h.vida)*.6,6);
+  g.fillStyle = '#fff'; g.fillText('INIMIGOS ' + j.inimigos.length, 100, 7);
+  g.fillText('NIVEL ' + nivel, 180, 7);
+  g.textAlign = 'right'; g.fillText(Math.ceil(DURACAO - j.passo/PPS) + 's', L-4, 7);
+  if (j.fim){
+    g.fillStyle = '#000a'; g.fillRect(0,70,L,60);
+    g.textAlign = 'center'; g.font = 'bold 30px monospace';
+    g.fillStyle = j.fim === 'venceu' ? '#5ee06a' : '#ff5b4d';
+    g.fillText(j.fim === 'venceu' ? 'VENCEU!' : 'PERDEU', L/2, 100);
+  }
+}
+
+
+/* ===== CÉREBRO =====
+   Tudo é calculado a partir do relógio. Por isso todo mundo que abre o site
+   vê o robô no mesmo lugar, fazendo a mesma coisa, sem precisar de servidor. */
+//<cerebro>
+const BLOCO = 20;            // segundos de cada "decisão"
+const VELOCIDADE = 1.2;      // metros por segundo
+const FUSO = -3 * 3600;      // horário de Brasília
+const CAMA = {x:-1.75, z:-2.08};     // onde ele para, ao lado da cama
+const CADEIRA = {x:-2.3, z:.7};     // onde ele para, ao lado da cadeira
+const ESCRIVANINHA = {x:.8, z:2.45};   // banquinho da mesa do diário
+const JANELA_PC = 15;                // uma sessão de jogo = 15 blocos (5 min)
+const DEITAR = 5;                    // segundos para deitar ou levantar
+
+function sorte(n, sal){
+  let h = Math.imul(n ^ Math.imul(sal, 374761393), 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+const horaDe = t => (((t + FUSO) % 86400) + 86400) % 86400 / 3600;
+// As vontades dele mudam a cada dia (sorteio pela data, igual pra todo mundo)
+const fimDeSemana = d => d % 7 === 2 || d % 7 === 3;   // sábado e domingo
+function deita(d){
+  const r = sorte(d,12), k = sorte(d,22);
+  const folga = fimDeSemana(d+1) ? .5 : 0;                // sexta e sábado à noite
+  if (r < .80) return 20 + k*3 + folga;                   // o normal: 20h às 23h
+  if (r < .93) return 23 + k;                             // fica mais um pouco
+  return 24.5 + k*1.5;                                    // de vez em quando vira a madrugada
+}
+function acorda(d){
+  const r = sorte(d,11), k = sorte(d,21);
+  if (deita(d-1) > 24) return 9 + k*2;                    // dormiu muito tarde
+  if (r < .12) return 5 + k;                              // resolveu madrugar
+  if (r < .85) return 6 + k*2 + (fimDeSemana(d) ? 1 : 0); // o normal
+  return 8.5 + k*1.5;                                     // preguiça
+}
+const hm = h => { const m = Math.round(h*60) % 1440; return Math.floor(m/60) + 'h' + String(m%60).padStart(2,'0'); };
+function diario(t){
+  const d = quer(Math.floor(t/BLOCO));
+  return '🧠 Ele quis: ' + d.acao + ' · sente mais ' + d.forte + ' (' + d.nivel + '%)';
+}
+const dormindo = n => quer(n).acao === 'dormir';
+
+const sessoes = new Map();
+const sessaoPC = w => Mente.decisao(w).acao === 'jogar';
+// ---- estudo: às vezes bate uma curiosidade e ele vai estudar no computador; depois escreve no livro ----
+const estudos = new Map();
+const sessaoEstudo = w => Mente.decisao(w).acao === 'estudar';
+// logo depois de estudar ele senta na escrivaninha (1 minuto) e escreve no livro
+const escreveLivro = n => { const w = Math.floor(n/JANELA_PC); return n - w*JANELA_PC < 3 && sessaoEstudo(w-1) && !sessaoPC(w) && !sessaoEstudo(w); };
+const noPC = tipo => tipo === 'jogar' || tipo === 'estudar';
+const noCel = tipo => tipo === 'mensagem' || tipo === 'tiktok';
+const NO_CHAO = {x:.5, z:.9};   // onde ele senta pra mexer no celular
+const ehSelfie = n => TESTE === '?selfie' || (n % 15 === 0 && quer(n).acao === 'selfie');
+const VLOG = {x:.1, z:.1};
+const SOFA = {x:-1.2, z:-.25};
+// vício: tem dia que ele gruda nos influencers, principalmente de noite
+
+// ---- bonequinha: ele senta do lado dela e conversa (ela só escuta) ----
+const BONECA = {x:2.3, z:-2.3};
+const SENTA_CONV = {x:1.35, z:-1.35};
+const JANELA_CONV = 9;                                   // uma visita = 9 pausas (3 minutos)
+
+// ---- LED das paredes: o robô decide quando mexer no controle e que cor escolher ----
+const CONTROLE = {x:-2.4, z:.4};     // onde ele para, na frente do controle (em cima da mesa)
+const PALETA = [
+  {nome:'rosa', hex:0xff2d95}, {nome:'azul', hex:0x2d7bff}, {nome:'roxo', hex:0x9d4dff},
+  {nome:'verde', hex:0x27e08a}, {nome:'laranja', hex:0xff9a1f}, {nome:'ciano', hex:0x2de6ff},
+  {nome:'branco quente', hex:0xffd9a0}, {nome:'vermelho', hex:0xff3040}, {nome:'arco-íris', hex:'arco'}
+];
+// esta pausa (bloco) é de mexer no controle? (nunca dormindo nem jogando)
+const ehControle = n => TESTE === '?led' || (n % 15 === 0 && quer(n).acao === 'controle');
+const escolhaLed = n => sorte(n,42) < .22 ? null : PALETA[Math.floor(sorte(n,43)*PALETA.length)];   // null = desligar
+const ledCache = new Map();
+function ledAntes(n){   // como o LED estava quando este bloco começou
+  if (ledCache.has(n)) return ledCache.get(n);
+  let r = null;           // sem nada decidido: apagado
+  for (let m = n-1; m > n-2500; m--){
+    if (dormindo(m)) break;                            // dorme com o LED apagado
+    if (ehControle(m)){ r = escolhaLed(m); break; }
+  }
+  ledCache.set(n,r); if (ledCache.size > 40) ledCache.delete(ledCache.keys().next().value);
+  return r;
+}
+const lendo = n => mensagens.find(m => { const b = Math.floor(m.ler/BLOCO); return n === b || n === b+1; });
+function plano(n){
+  if (TESTE === '?led') return {tipo:'controle', x:CONTROLE.x, z:CONTROLE.z, olhar:-Math.PI/2};
+  if (TESTE === '?estudo') return {tipo:'estudar', x:CADEIRA.x, z:CADEIRA.z, olhar:-Math.PI/2};
+  if (TESTE === '?conversa') return {tipo:'conversar', x:SENTA_CONV.x, z:SENTA_CONV.z, olhar:Math.atan2(BONECA.x-SENTA_CONV.x, BONECA.z-SENTA_CONV.z)};
+  if (lendo(n)) return {tipo:'mensagem', x:NO_CHAO.x, z:NO_CHAO.z, olhar:Math.PI/4};
+  const vai = (tipo, p, olhar) => ({tipo, x:p.x, z:p.z, olhar});
+  const q = TESTE === '?vlog' ? 'vlog' : TESTE === '?tv' ? 'tv' : TESTE === '?cel' ? 'celular' : TESTE === '?diario' ? 'diario' : quer(n).acao;   // a rede neural decide
+  if (q === 'dormir') return vai('dormir', CAMA, Math.PI/2);
+  if (q === 'jogar') return vai('jogar', CADEIRA, -Math.PI/2);
+  if (q === 'estudar') return vai('estudar', CADEIRA, -Math.PI/2);
+  if (escreveLivro(n) || q === 'diario') return vai('diario', ESCRIVANINHA, 0);
+  if (ehControle(n)) return vai('controle', CONTROLE, -Math.PI/2);
+  if (q === 'conversar') return vai('conversar', SENTA_CONV, Math.atan2(BONECA.x-SENTA_CONV.x, BONECA.z-SENTA_CONV.z));
+  if (q === 'vlog') return vai('vlog', VLOG, Math.PI/4);
+  if (ehSelfie(n)) return vai('selfie', VLOG, Math.PI/4);
+  if (q === 'tv') return vai('tv', SOFA, -Math.PI/2);
+  if (q === 'celular') return vai('tiktok', NO_CHAO, Math.PI/4);
+  if (q === 'janela') return {tipo:'janela', x:(sorte(n,2)-.5)*1.6, z:-2.8, olhar:Math.PI};
+  const tipos = ['olhar','pensar','alongar','sentar','acenar','parado'];
+  const tipo = tipos[Math.floor(sorte(n,4)*tipos.length)];
+  let px = -1.5 + sorte(n,2)*4.2;       // não atravessa a cama
+  let pz = (sorte(n,3)-.5)*5.4;
+  px = Math.min(px, 2.4);                                   // nem o armário
+  if (pz > 1.7 && Math.abs(px-ESCRIVANINHA.x) < 1.1) pz = 1.5;   // nem a mesa do diário
+  if (Math.hypot(px-BONECA.x, pz-BONECA.z) < 1) px -= 1.8;   // nem a bonequinha
+  return {
+    tipo,
+    x:px,
+    z:pz,
+    olhar: tipo === 'acenar' ? Math.PI/4 : sorte(n,5)*Math.PI*2
+  };
+}
+
+const suave = k => { k = Math.min(1, Math.max(0, k)); return k*k*(3-2*k); };
+const girar = (a,b,k) => a + Math.atan2(Math.sin(b-a), Math.cos(b-a)) * k;
+
+function estado(t){
+  const n = Math.floor(t / BLOCO), s = t - n*BLOCO;
+  const de = plano(n-1), p = plano(n);
+  const dx = p.x-de.x, dz = p.z-de.z, dist = Math.hypot(dx,dz);
+  const levantar = de.tipo === 'dormir' && p.tipo !== 'dormir' ? DEITAR : noPC(de.tipo) && !noPC(p.tipo) ? 1.2 : 0;
+  const virar = .7, dur = dist / VELOCIDADE, chegou = levantar + virar + dur;
+  const e = {x:p.x, z:p.z, yaw:p.olhar, passo:0, anda:0, tipo:p.tipo, pose:0, s, chegou};
+  if (dist < .05){
+    e.yaw = girar(de.olhar, p.olhar, suave(s/1.5));
+  } else {
+    const rumo = Math.atan2(dx,dz);
+    if (s < chegou){
+      const k = Math.min(1, Math.max(0, (s-levantar-virar)/dur));
+      e.x = de.x + dx*k; e.z = de.z + dz*k;
+      e.yaw = girar(de.olhar, rumo, suave((s-levantar)/virar));
+      if (s > levantar+virar){
+        e.anda = Math.min(1, k*dist*3, (1-k)*dist*3);
+        e.passo = k*dist*5;
+        e.tipo = 'andar';
+      }
+    } else e.yaw = girar(rumo, p.olhar, suave((s-chegou)/1));
+  }
+  if (levantar && s < levantar){ e.tipo = de.tipo === 'dormir' ? 'acordar' : 'levantar'; e.pose = 1 - s/levantar; }
+  else if (p.tipo === 'dormir'){
+    e.pose = de.tipo === 'dormir' ? 1 : Math.min(1, Math.max(0, (s-chegou-1)/DEITAR));
+  } else if (noPC(p.tipo)){
+    e.pose = noPC(de.tipo) ? 1 : Math.min(1, Math.max(0, (s-chegou-.5)/1.2));
+  } else if (p.tipo === 'conversar' || p.tipo === 'vlog' || p.tipo === 'tv' || noCel(p.tipo)){
+    const depois = plano(n+1).tipo === p.tipo;
+    const entra = de.tipo === p.tipo ? 1 : (e.tipo !== 'andar' && s >= chegou) ? suave((s-chegou-.5)/1.5) : 0;
+    e.pose = Math.min(entra, depois ? 1 : suave((BLOCO-.2-s)/1.5));
+  } else if (e.tipo !== 'andar' && s >= chegou){
+    const fim = plano(n+1).tipo === 'dormir' ? BLOCO : BLOCO - .2;
+    e.pose = Math.min(suave((s-chegou-.5)/1.5), suave((fim-s)/1.5));
+  }
+  return e;
+}
+//</cerebro>
+
+const FRASES = {
+  andar:'🚶 Andando pelo quarto', olhar:'👀 Dando uma olhada em volta',
+  pensar:'🤔 Pensando na vida', alongar:'🙆 Se espreguiçando',
+  sentar:'🧘 Sentado no chão, descansando', acenar:'👋 Dando um oi pra quem está assistindo',
+  parado:'🙂 De boa, parado um pouco', janela:'🪟 Olhando pela janela',
+  dormir:'😴 Dormindo, porque deu vontade', acordar:'🥱 Decidiu levantar', deitar:'🛏️ Indo deitar',
+  controle:'🎛️ Mexendo no controle do LED', conversar:'💬 Conversando com a bonequinha (ela só escuta)', jogar:'🎮 Jogando no computador', estudar:'📖 Estudando no computador', diario:'📔 Escrevendo no diário', levantar:'🪑 Levantando do computador', mensagem:'📱 Respondendo mensagens no celular', tiktok:'📱 Assistindo vídeos no celular', vlog:'🎥 Gravando um vídeo', selfie:'🤳 Tirando uma selfie', tv:'📺 Vendo TV e trocando de canal'
+};
+
+/* ===== CENA ===== */
+const COARSE = matchMedia('(pointer:coarse)').matches;   // celular: gráficos mais leves pra não travar
+const renderer = new THREE.WebGLRenderer({antialias:!COARSE, powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio, COARSE ? 1.1 : 1.5));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = COARSE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+document.body.prepend(renderer.domElement);
+if (JV.leve) renderer.setPixelRatio(.9);   // pop-up pequeno: menos pixels, celular fraco aguenta
+const cena = new THREE.Scene();
+cena.background = new THREE.Color(0x0e1017);
+const camera = new THREE.PerspectiveCamera(35,1,.1,100);
+
+const mat = (cor, rug=.75, met=0) => new THREE.MeshStandardMaterial({color:cor, roughness:rug, metalness:met});
+function peca(geo, m, x, y, z, pai=cena){
+  const o = new THREE.Mesh(geo, typeof m === 'number' ? mat(m) : m);
+  o.position.set(x,y,z); o.castShadow = o.receiveShadow = true; pai.add(o); return o;
+}
+const caixa = (w,h,d,m,x,y,z,pai) => peca(new THREE.BoxGeometry(w,h,d), m, x,y,z, pai);
+// caixa com cantos arredondados
+function redonda(w,h,d,r,m,x,y,z,pai){
+  r = Math.min(r, w/2.05, h/2.05, d/2.05);
+  const f = new THREE.Shape(), c = r*1.1, a = w/2-c, b = h/2-c;
+  f.absarc( a, b, c, 0, Math.PI/2);
+  f.absarc(-a, b, c, Math.PI/2, Math.PI);
+  f.absarc(-a,-b, c, Math.PI, Math.PI*1.5);
+  f.absarc( a,-b, c, Math.PI*1.5, Math.PI*2);
+  const g = new THREE.ExtrudeGeometry(f,{depth:d-2*r, bevelSize:r, bevelOffset:-r, bevelThickness:r, bevelSegments:4, curveSegments:6});
+  g.center();
+  return peca(g, m, x,y,z, pai);
+}
+const bola = (r,m,x,y,z,pai) => peca(new THREE.SphereGeometry(r,24,16), m, x,y,z, pai);
+
+/* ===== QUARTO ===== */
+const TABUAS = [0xb57f52,0xa97449,0xbd8a5c,0xa26f46];
+for (let i=0;i<14;i++) for (let j=0;j<4;j++){
+  const z = -3.5 + j*2 + (i%2 ? 1 : 0), de = Math.max(-3.5,z), ate = Math.min(3.5,z+2);
+  if (ate > de) caixa(.488,.2,ate-de-.012, mat(TABUAS[(i*3+j)%4],.55), -3.25+i*.5, -.1, (de+ate)/2);
+}
+caixa(7,.1,7,0x4a2f1e,0,-.16,0);
+/* ===== LED (cor e brilho mudam pelo controle do robô) ===== */
+const LED_APAGADO = new THREE.Color(0x3b3f4a);
+const ledMat = new THREE.MeshBasicMaterial({color:LED_APAGADO, toneMapped:false});
+const faixa = (() => {   // degradê: forte em cima, some embaixo
+  const c = document.createElement('canvas'); c.width = 4; c.height = 64;
+  const x = c.getContext('2d'), gr = x.createLinearGradient(0,0,0,64);
+  gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(1,'rgba(255,255,255,0)');
+  x.fillStyle = gr; x.fillRect(0,0,4,64);
+  return new THREE.CanvasTexture(c);
+})();
+const glowMat = new THREE.MeshBasicMaterial({map:faixa, color:0x000000, transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide, toneMapped:false});
+const luzesLed = [-1.3,1.3].map(z => { const l = new THREE.PointLight(0xffffff,0,9,2); l.position.set(-.3,2.05,z); cena.add(l); return l; });
+const paredes = [[0,-3.6,7.4,.2],[0,3.6,7.4,.2],[-3.6,0,.2,7],[3.6,0,.2,7]].map(([x,z,w,d]) => {
+  const g = new THREE.Group(); cena.add(g);
+  const n = new THREE.Vector3(Math.sign(x),0,Math.sign(z));
+  caixa(w,2.3,d,0xcfc8ba,x,1.15,z,g);
+  caixa(w+.02,.08,d+.02,0x8c8578,x,2.33,z,g);                          // acabamento no topo
+  caixa(x ? .05 : 7, .16, x ? 7 : .05, 0xf2efe8, x-n.x*.125, .08, z-n.z*.125, g); // rodapé
+  // faixa de LED no alto da parede + brilho suave logo abaixo
+  const lx = x ? .03 : 7, lz = x ? 6.8 : .03;
+  const fx = x - n.x*.115, fz = z - n.z*.115;
+  caixa(lx, .045, lz, ledMat, x ? fx : 0, 2.2, x ? 0 : fz, g).castShadow = false;
+  const brilhoParede = new THREE.Mesh(new THREE.PlaneGeometry(x ? 6.8 : 7, .75), glowMat);
+  brilhoParede.position.set(x ? x - n.x*.105 : 0, 1.82, x ? 0 : z - n.z*.105);
+  brilhoParede.rotation.y = x ? (n.x < 0 ? Math.PI/2 : -Math.PI/2) : (n.z < 0 ? 0 : Math.PI);
+  g.add(brilhoParede);
+  g.userData.n = n;
+  return g;
+});
+// janela
+const ceu = new THREE.MeshBasicMaterial();
+const janela = paredes[0];
+redonda(2.1,1.2,.06,.03,0x5b4636,0,1.35,-3.49,janela);
+caixa(1.9,1,.04,ceu,0,1.35,-3.45,janela);
+caixa(.06,1,.04,0x5b4636,0,1.35,-3.42,janela);
+caixa(1.9,.05,.04,0x5b4636,0,1.35,-3.42,janela);
+redonda(2.25,.09,.22,.03,0xf2efe8,0,.74,-3.4,janela);
+// mancha de luz que entra pela janela
+const facho = new THREE.MeshBasicMaterial({color:0xfff0c8, transparent:true, opacity:0, depthWrite:false});
+const mancha = caixa(1.8,.002,1.8,facho,0,.004,-2.1); mancha.castShadow = false;
+
+/* ===== CAMA ===== */
+const MADEIRA = mat(0x6b442b,.6), LENCOL = mat(0xf4f1ea,.9), COBERTA = mat(0x3b5b92,.95);
+redonda(1.3,.22,2.34,.04,MADEIRA,-2.75,.17,-2.29);
+[[-3.33,-3.4],[-2.17,-3.4],[-3.33,-1.18],[-2.17,-1.18]].forEach(([x,z]) => caixa(.1,.12,.1,MADEIRA,x,.04,z));
+redonda(1.34,.95,.12,.05,MADEIRA,-2.75,.55,-3.42);          // cabeceira
+redonda(1.2,.2,2.22,.09,LENCOL,-2.75,.35,-2.29);            // colchão
+redonda(.82,.17,.42,.08,mat(0xffffff,.95),-2.75,.5,-3.05);  // travesseiro
+const dobrada = redonda(1.24,.07,.55,.03,COBERTA,-2.75,.47,-1.45);
+const coberta = new THREE.Group(); coberta.position.set(-2.75,.45,-1.72); cena.add(coberta);
+redonda(1.24,.46,1.1,.2,COBERTA,0,.21,0,coberta);
+redonda(1.25,.08,.2,.04,LENCOL,0,.42,-.47,coberta);         // dobra do lençol
+
+// beliche: a cama de cima, os quatro postes, a grade e a escada
+[[-3.33,-3.4],[-2.17,-3.4],[-3.33,-1.18],[-2.17,-1.18]].forEach(([x,z]) => caixa(.09,2.02,.09,MADEIRA,x,1.01,z));
+redonda(1.3,.1,2.3,.03,MADEIRA,-2.75,1.69,-2.29);
+redonda(1.2,.16,2.18,.07,LENCOL,-2.75,1.8,-2.29);
+redonda(1.22,.1,1.3,.04,mat(0x2f8f7a,.95),-2.75,1.87,-1.85);
+redonda(.8,.14,.4,.06,mat(0xffffff,.95),-2.75,1.93,-3.1);
+caixa(.05,.08,1.5,MADEIRA,-2.17,2.0,-2.55);
+[-2.62,-2.28].forEach(x => caixa(.05,1.86,.05,MADEIRA,x,.93,-1.08));
+[.35,.7,1.05,1.4].forEach(y => caixa(.34,.05,.06,MADEIRA,-2.45,y,-1.08));
+
+/* ===== ARMÁRIO ===== */
+const PORTA = mat(0x8a5a38,.6), METAL = mat(0xc9ced8,.3,.8);
+redonda(.6,1.9,1.3,.03,MADEIRA,3.17,.95,.6);
+[-1,1].forEach(l => {
+  redonda(.04,1.7,.6,.015,PORTA,2.855,.98,.6+l*.315);
+  caixa(.035,.22,.035,METAL,2.82,1.0,.6+l*.08);
+});
+
+/* ===== MESA DO DIÁRIO ===== */
+redonda(1.3,.07,.65,.025,MADEIRA,.8,.8,3.08);
+[[.21,2.82],[1.39,2.82],[.21,3.34],[1.39,3.34]].forEach(([x,z]) => caixa(.07,.77,.07,MADEIRA,x,.385,z));
+peca(new THREE.CylinderGeometry(.24,.24,.09,24), mat(0x8a2f3b,.8), .8,.405,2.45);   // banquinho
+peca(new THREE.CylinderGeometry(.05,.14,.36,12), MADEIRA, .8,.18,2.45);
+caixa(.46,.025,.3,mat(0x8a2f3b,.7),.8,.85,2.93);                                    // capa do diário
+[-.11,.11].forEach(x => caixa(.21,.012,.27,LENCOL,.8+x,.868,2.93));                  // páginas
+caixa(.02,.02,.2,mat(0x2d7bff,.4),1.12,.85,2.93);                                    // caneta
+peca(new THREE.CylinderGeometry(.015,.015,.28,8), METAL, 1.28,.975,3.2);             // luminária
+peca(new THREE.CylinderGeometry(.06,.11,.12,20), new THREE.MeshBasicMaterial({color:0xffd9a0}), 1.28,1.14,3.2);
+
+/* ===== COMPUTADOR ===== */
+const PRETO = mat(0x15171d,.4,.4);
+redonda(.8,.07,1.8,.03,MADEIRA,-3.05,.8,1.4);                                // mesa
+[[-3.38,.58],[-3.38,2.22],[-2.72,.58],[-2.72,2.22]].forEach(([x,z]) => caixa(.07,.78,.07,PRETO,x,.39,z));
+redonda(.06,.66,1.04,.02,PRETO,-3.25,1.3,1.4);                               // monitor
+caixa(.05,.16,.1,PRETO,-3.27,.9,1.4); redonda(.26,.025,.4,.01,PRETO,-3.22,.85,1.4);
+redonda(.22,.035,.6,.012,PRETO,-2.8,.855,1.33);                              // teclado
+redonda(.13,.05,.09,.02,PRETO,-2.8,.86,1.82);                                // mouse
+redonda(.3,.6,.28,.04,PRETO,-3.1,.32,2.0); caixa(.01,.4,.03,luzOlhoPC(),-2.945,.32,2.0); // gabinete
+function luzOlhoPC(){ return new THREE.MeshBasicMaterial({color:0x8b5cff}); }
+redonda(.56,.1,.56,.04,AZULCADEIRA(),-2.25,.4,1.4);                          // cadeira
+redonda(.1,.62,.52,.04,AZULCADEIRA(),-1.95,.76,1.4);
+peca(new THREE.CylinderGeometry(.05,.05,.36,12),PRETO,-2.25,.19,1.4);
+redonda(.5,.05,.5,.02,PRETO,-2.25,.03,1.4);
+function AZULCADEIRA(){ return mat(0x8a2f3b,.8); }
+// controlinho do LED, em cima da mesa
+const botaoControle = new THREE.MeshBasicMaterial({color:0x555a66, toneMapped:false});
+const controleObj = new THREE.Group();
+caixa(.05,.016,.15,mat(0x20232b,.5,.3),0,0,0,controleObj);
+caixa(.034,.006,.034,botaoControle,0,.011,-.045,controleObj).castShadow = false;
+[-.012,.012].forEach(x => [.0,.035].forEach(z => caixa(.016,.006,.016,mat(0xc9ced8,.5),x,.011,z,controleObj)));
+const MESA_CONTROLE = {x:-2.8, y:.845, z:.76};
+cena.add(controleObj);
+controleObj.position.set(MESA_CONTROLE.x, MESA_CONTROLE.y, MESA_CONTROLE.z); controleObj.rotation.set(0,.35,0);
+// a tela do monitor é o próprio jogo
+const jogoTela = document.getElementById('jogo'), g2 = jogoTela.getContext('2d');
+const textura = new THREE.CanvasTexture(jogoTela);
+textura.colorSpace = THREE.SRGBColorSpace;
+const monitor = caixa(.012,.58,.95,PRETO,-3.212,1.3,1.4);
+const tela3d = new THREE.Mesh(new THREE.PlaneGeometry(.95,.59), new THREE.MeshBasicMaterial({map:textura, toneMapped:false}));
+tela3d.position.set(-3.2,1.3,1.4); tela3d.rotation.y = Math.PI/2; cena.add(tela3d);
+
+/* ===== PARTIDAS: o robô vai melhorando com os dias ===== */
+const ESTREIA = Date.UTC(2026,11,16,3)/1000;
+const habilidade = t => .36 + .38*(1 - Math.exp(-Math.max(0,t-ESTREIA)/86400/20));
+const nivel = t => 1 + Math.floor(habilidade(t)*10);
+const feitas = new Map();
+let partida = null, numero = -1;
+function placarDoDia(t){   // conta as partidas de hoje (poucas por quadro, pra não travar)
+  const inicio = Math.floor((t+FUSO)/86400)*86400 - FUSO;
+  let v = 0, d = 0, novas = 0;
+  for (let w = Math.ceil(inicio/(JANELA_PC*BLOCO)); w*JANELA_PC*BLOCO < t; w++){
+    if (!sessaoPC(w)) continue;
+    for (let i=0;i<7;i++){
+      const m = w*JANELA_PC + 1 + i*2, t0 = m*BLOCO;
+      if (t0 + DURACAO > t) break;
+      if (!feitas.has(m)){ if (novas++ > 2) continue; feitas.set(m, resultado(m, habilidade(t0))); }
+      feitas.get(m) === 'venceu' ? v++ : d++;
+    }
+  }
+  return 'Hoje no jogo: ' + v + ' vitórias · ' + d + ' derrotas · nível ' + nivel(t);
+}
+let jogoUlt = 0, jogoChave = '', tvUlt = 0, tvApagada = false;
+function rodarJogo(t, jogando){
+  // partida de número m começa no instante m*BLOCO e ocupa 2 blocos (30s de jogo + resultado)
+  let m = null;
+  if (jogando){
+    const n = Math.floor(t/BLOCO), dentro = n - Math.floor(n/JANELA_PC)*JANELA_PC;
+    if (TESTE === '?pc') m = Math.floor(n/2)*2;
+    else if (dentro >= 1) m = n - (dentro-1)%2;
+  }
+  if (m === null){
+    const ch = jogando ? 'c' : 'j';
+    if (ch !== jogoChave){   // tela parada: só desenha quando muda
+      jogoChave = ch;
+      g2.fillStyle = '#10142a'; g2.fillRect(0,0,320,200);
+      g2.fillStyle = '#5ff0ff'; g2.font = 'bold 22px monospace'; g2.textAlign = 'center'; g2.textBaseline = 'middle';
+      g2.fillText(jogando ? 'CARREGANDO...' : 'JOGOS', 160, 100); textura.needsUpdate = true;
+    }
+    partida = null;
+  } else {
+    jogoChave = '';
+    if (!partida || numero !== m){ numero = m; partida = criarPartida(m, habilidade(m*BLOCO)); }
+    const ate = Math.floor((t - m*BLOCO)*PPS);
+    while (!partida.fim && partida.passo < ate) passo(partida);
+    if (t - jogoUlt > .05){ jogoUlt = t; desenhar(g2, partida, nivel(m*BLOCO)); textura.needsUpdate = true; }
+  }
+  jogoTela.classList.toggle('vendo', jogando);
+  return m === null ? null : partida.fim;
+}
+
+function escrever(txt,x,y,cor,tam){ g2.fillStyle = cor; g2.font = 'bold ' + tam + 'px sans-serif'; g2.textAlign = 'left'; g2.textBaseline = 'middle'; g2.fillText(txt,x,y,300-x); }
+function telaZap(t){
+  const m = lendo(Math.floor(t/BLOCO)); if (!m) return;
+  g2.fillStyle = '#0f1a17'; g2.fillRect(0,0,320,200);
+  g2.fillStyle = '#1f8f6a'; g2.fillRect(0,0,320,30);
+  escrever('Zap do Robô · ' + m.nome, 10,15,'#fff',14);
+  g2.fillStyle = '#2a3330'; g2.fillRect(10,45,280,40);
+  escrever(m.texto, 18,65,'#fff',13);
+  g2.fillStyle = '#17664c'; g2.fillRect(30,110,280,40);
+  escrever(m.resposta || (t >= m.ler ? 'digitando...' : ''), 38,130,'#fff',13);
+  textura.needsUpdate = true; jogoTela.classList.add('vendo');
+}
+function notificacao(nome){
+  g2.fillStyle = '#1f8f6a'; g2.fillRect(40,20,270,30);
+  escrever('🔔 Nova mensagem de ' + nome, 50,35,'#fff',13);
+  textura.needsUpdate = true;
+}
+
+/* ===== ROBÔ ===== */
+const robo = new THREE.Group(), corpo = new THREE.Group();
+cena.add(robo); robo.add(corpo);
+const BRANCO = mat(0xf1f4f8,.28,.25), ESCURO = mat(0x2b303b,.45,.6), AZUL = mat(0x3aa0ff,.3,.4);
+const luzOlho = new THREE.MeshBasicMaterial({color:0x5ff0ff});
+redonda(.54,.5,.36,.14,BRANCO,0,1.03,0,corpo);                // peito
+redonda(.38,.16,.28,.07,ESCURO,0,.72,0,corpo);                // quadril
+redonda(.26,.17,.05,.02,ESCURO,0,1.07,.17,corpo);
+const nucleo = bola(.045,new THREE.MeshBasicMaterial({color:0x5ff0ff}),0,1.07,.2,corpo);
+redonda(.34,.38,.14,.06,AZUL,0,1.04,-.21,corpo);              // mochila
+peca(new THREE.CylinderGeometry(.08,.09,.1,20),ESCURO,0,1.31,0,corpo);
+
+const cabeca = new THREE.Group(); cabeca.position.y = 1.33; corpo.add(cabeca);
+redonda(.58,.45,.47,.17,BRANCO,0,.25,0,cabeca);
+redonda(.45,.27,.06,.03,mat(0x0c1018,.12,.5),0,.25,.215,cabeca); // visor
+const olhos = [-.1,.1].map(x => redonda(.075,.095,.02,.009,luzOlho,x,.26,.25,cabeca));
+redonda(.11,.022,.02,.008,luzOlho,0,.17,.25,cabeca);           // boca
+[-.31,.31].forEach(x => peca(new THREE.CylinderGeometry(.085,.085,.07,24),AZUL,x,.25,0,cabeca).rotation.z = Math.PI/2);
+peca(new THREE.CylinderGeometry(.012,.012,.15,8),ESCURO,0,.54,0,cabeca);
+const antena = bola(.045,new THREE.MeshBasicMaterial({color:0x3aa0ff}),0,.63,0,cabeca);
+
+// braço e perna com duas partes (ombro/cotovelo, quadril/joelho)
+function membro(x,y,comp,raio){
+  const junta = new THREE.Group(); junta.position.set(x,y,0); corpo.add(junta);
+  const meio = new THREE.Group(); meio.position.y = -comp; junta.add(meio);
+  [junta,meio].forEach(g => {
+    bola(raio*1.15,ESCURO,0,0,0,g);
+    peca(new THREE.CapsuleGeometry(raio,comp-raio*2,6,14),BRANCO,0,-comp/2,0,g);
+  });
+  junta.meio = meio;
+  return junta;
+}
+const bracos = [-.36,.36].map(x => membro(x,1.19,.27,.07));
+bracos.forEach(b => bola(.085,ESCURO,0,-.29,0,b.meio));        // mãos
+const pernas = [-.14,.14].map(x => membro(x,.68,.34,.085));
+pernas.forEach(p => redonda(.2,.11,.29,.05,AZUL,0,-.285,.05,p.meio)); // pés
+
+/* ===== BONEQUINHA: uma robô pequena, parecida com ele, que só escuta ===== */
+const ROSA = mat(0xff7ab8,.35,.3), luzOlhoRosa = new THREE.MeshBasicMaterial({color:0xff9ad5});
+peca(new THREE.CylinderGeometry(.3,.33,.22,28), mat(0xb48cff,.9), BONECA.x,.11,BONECA.z);    // pufe
+const boneca = new THREE.Group(); cena.add(boneca);
+boneca.position.set(BONECA.x,.22,BONECA.z);
+boneca.rotation.y = Math.atan2(SENTA_CONV.x-BONECA.x, SENTA_CONV.z-BONECA.z);                // de frente pra ele
+const bb = new THREE.Group(); bb.scale.setScalar(.55); boneca.add(bb);
+redonda(.38,.16,.28,.07,ESCURO,0,.08,0,bb);                    // quadril
+redonda(.54,.5,.36,.14,BRANCO,0,.4,0,bb);                      // peito
+redonda(.26,.17,.05,.02,ESCURO,0,.44,.17,bb);
+bola(.045,new THREE.MeshBasicMaterial({color:0xff9ad5}),0,.44,.2,bb);
+peca(new THREE.CylinderGeometry(.08,.09,.1,20),ESCURO,0,.68,0,bb);
+const bCab = new THREE.Group(); bCab.position.y = .7; bb.add(bCab);
+redonda(.58,.45,.47,.17,BRANCO,0,.25,0,bCab);
+redonda(.45,.27,.06,.03,mat(0x0c1018,.12,.5),0,.25,.215,bCab);
+const bOlhos = [-.1,.1].map(x => redonda(.075,.095,.02,.009,luzOlhoRosa,x,.26,.25,bCab));
+redonda(.11,.022,.02,.008,luzOlhoRosa,0,.17,.25,bCab);
+[-.31,.31].forEach(x => peca(new THREE.CylinderGeometry(.085,.085,.07,24),ROSA,x,.25,0,bCab).rotation.z = Math.PI/2);
+peca(new THREE.CylinderGeometry(.012,.012,.15,8),ESCURO,0,.54,0,bCab);
+const bAntena = bola(.05,new THREE.MeshBasicMaterial({color:0xff7ab8}),0,.63,0,bCab);
+bola(.045,ROSA,-.08,.6,0,bCab); bola(.045,ROSA,.08,.6,0,bCab);                              // lacinho
+[-.36,.36].forEach(x => { redonda(.12,.36,.12,.05,BRANCO,x,.4,.02,bb); bola(.07,ESCURO,x,.2,.04,bb); });
+[-.14,.14].forEach(x => { redonda(.17,.16,.5,.05,BRANCO,x,.1,.3,bb); redonda(.2,.12,.2,.05,ROSA,x,.1,.62,bb); });   // pernas esticadas
+
+/* ===== LUZ: acompanha o horário real ===== */
+const ambiente = new THREE.HemisphereLight(0xdfe8ff,0x6b5040,1); cena.add(ambiente);
+const sol = new THREE.DirectionalLight(0xfff2dd,2);
+sol.position.set(3,8,4); sol.castShadow = true; sol.shadow.mapSize.set(COARSE ? 512 : 1024, COARSE ? 512 : 1024);
+sol.shadow.bias = -.0005; sol.shadow.normalBias = .03;
+Object.assign(sol.shadow.camera,{left:-6,right:6,top:6,bottom:-6});
+cena.add(sol);
+const brilho = new THREE.PointLight(0x5ff0ff,0,4); corpo.add(brilho); brilho.position.set(0,1.2,.5);
+const DIA = new THREE.Color(0x9fd8ff), NOITE = new THREE.Color(0x0b1438);
+function luz(h){
+  const dia = Math.max(0, Math.min(1, h-5.5, 18.8-h));
+  ambiente.intensity = .5 + .9*dia;
+  sol.intensity = .5 + 1.7*dia;
+  sol.color.set(dia > .5 ? 0xffe9c4 : 0x8fa4ff);
+  ceu.color.copy(NOITE).lerp(DIA,dia);
+  facho.opacity = .14*dia;
+  brilho.intensity = 1.5*(1-dia);
+}
+
+/* ===== CÂMERA: 3 modos, arraste pra girar, pinça/scroll pra zoom ===== */
+const MODOS = ['🎥 Quarto','🎯 Seguindo','🎬 Cinema'];
+let modo = 0, giro = Math.PI/4, alto = .9, zoom = 1, pinca = 0;
+const botao = document.getElementById('cam');
+botao.textContent = MODOS[modo];
+botao.onclick = () => {
+  modo = (modo+1) % 3; botao.textContent = MODOS[modo];
+  document.body.classList.toggle('cinema', modo === 2);
+};
+const dedos = new Map(), tela = renderer.domElement;
+tela.onpointerdown = e => { dedos.set(e.pointerId,e); tela.setPointerCapture(e.pointerId); };
+tela.onpointerup = tela.onpointercancel = e => { dedos.delete(e.pointerId); pinca = 0; };
+tela.onpointermove = e => {
+  const antes = dedos.get(e.pointerId); if (!antes) return;
+  dedos.set(e.pointerId,e);
+  if (dedos.size === 1){
+    giro -= (e.clientX-antes.clientX)*.008;
+    alto = Math.min(1.5, Math.max(.5, alto + (e.clientY-antes.clientY)*.006));
+  } else {
+    const [a,b] = [...dedos.values()];
+    const d = Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY);
+    if (pinca) zoom = Math.min(2.5, Math.max(.7, zoom*d/pinca));
+    pinca = d;
+  }
+};
+tela.onwheel = e => zoom = Math.min(2.5, Math.max(.7, zoom - e.deltaY*.001));
+function tamanho(){
+  renderer.setSize(innerWidth,innerHeight);
+  camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+}
+addEventListener('resize',tamanho); tamanho();
+
+const alvo = new THREE.Vector3(0,.4,0), meta = new THREE.Vector3(), posicao = new THREE.Vector3(), lado = new THREE.Vector3();
+let antesT = 0;
+function filmar(t){
+  const dt = antesT ? Math.min(.1, t-antesT) : 100; antesT = t;   // 1º quadro já começa no lugar
+  const base = Math.max(15, 11/camera.aspect*1.6);
+  let g = giro, a = alto, dist = base;
+  meta.set(0,.4,0);
+  if (modo){ meta.set(robo.position.x, .9, robo.position.z); dist = base*.5; }
+  if (modo === 2){ g += t*.08 % (Math.PI*2); a = .55 + Math.sin(t*.2)*.12; dist = base*(.42 + Math.sin(t*.13)*.07); }
+  if (JV.ativo){ meta.set(-2.9,1.12,1.5); g = 1.2; a = .18; dist = camera.aspect < 1 ? 4.2 : 3.0; }   // câmera por cima do ombro, vendo robô e monitor
+  if (JV.casa){ g = Math.PI/4 + Math.sin(t*.05)*.55; a = .85; dist = base*.8; }   // casa inteira, câmera balançando devagar
+  dist /= zoom;
+  g += Math.sin(t*.4)*.012; a += Math.sin(t*.53)*.006;            // leve balanço de câmera na mão
+  const k = 1 - Math.exp(-dt*3);
+  alvo.lerp(meta,k);
+  lado.set(Math.sin(g)*Math.cos(a)*dist, Math.sin(a)*dist, Math.cos(g)*Math.cos(a)*dist).add(alvo);
+  posicao.lerp(lado,k);
+  camera.position.copy(posicao); camera.lookAt(alvo);
+  lado.copy(posicao).sub(alvo);
+  paredes.forEach(p => p.visible = p.userData.n.dot(lado) < 0);
+}
+
+/* ===== FALAS: conversas recentes, notícias do dia ou assunto aleatório ===== */
+const ASSUNTOS = [
+  'Bonequinha, você sabia que um dia em Vênus dura mais que um ano lá?',
+  'Hoje eu pensei: se eu fosse uma torradeira, será que seria feliz?',
+  'Eu gosto de conversar com você. Você nunca me interrompe.',
+  'Dizem que o polvo tem três corações. Eu mal cuido de um núcleo azul!',
+  'Será que existe pizza no espaço? Alguém precisa descobrir.',
+  'Ontem eu errei um tiro no jogo e fiquei pensando nisso a noite toda.',
+  'Sabia que o mel nunca estraga? Acharam mel comestível em tumbas antigas.',
+  'Eu queria aprender violão. Mas meus dedos são de metal...',
+  'Bonequinha, qual é a sua cor favorita? Ah, é rosa, eu sei.',
+  'Aposto que tem gente olhando a gente agora. Oi, pessoal!',
+  'Já reparou que a bateria dura mais quando estou de bom humor?',
+  'A janela está tão bonita. O céu muda de cor sem pedir licença.',
+  'Sabia que as formigas quase não dormem? Imagina o cansaço.',
+  'Tenho uma teoria: todo robô sonha com uma tomada infinita.',
+  'Queria viajar pra praia. Mas areia e engrenagem não combinam.',
+  'Se um dia eu escrever um diário, o primeiro capítulo é sobre você.',
+  'O café é a gasolina dos humanos, né? Eu tomo luz.',
+  'Será que as estrelas também ficam cansadas de brilhar?',
+  'Sabia que a banana é levemente radioativa? Pode comer, é seguro.',
+  'Hoje eu fiz alongamento. Meu ombro estalou... ou foi um parafuso.',
+  'Você acha que eu jogo bem? Não precisa responder. Eu sei que acha.',
+  'O coração do camarão fica na cabeça. Fiquei chocado quando soube.',
+  'Eu queria ter um cachorro robô. Ele se chamaria Byte.',
+  'Já pensou se a gente pudesse ouvir a luz? Seria uma música bem alta.',
+  'Ontem eu olhei pela janela por dez minutos. Foi o melhor momento do dia.',
+  'Uma nuvem pode pesar mais que um avião. E ela nem reclama.',
+  'As lontras dão as mãos pra não se perder enquanto dormem. Que fofo.',
+  'Se todo mundo sorrisse um pouquinho mais, minha antena brilharia o dia inteiro.',
+  'Eu aprendi a girar a cabeça bem devagar. Quer ver? ...Pronto, já passou.',
+  'Toda terça-feira eu acho que é quarta.',
+  'Aquele joguinho de tiro é difícil, mas estou melhorando a cada dia!',
+  'Você é a melhor ouvinte que eu já tive. Também a única, mas isso não importa.',
+  'O Sol é tão grande que cabem mais de um milhão de Terras dentro dele.',
+  'Será que hoje tem lua? Eu fico de olho quando a noite chega.'
+];
+const PENSAMENTOS = [
+  '💭 Hmm... será que hoje chove?', '💭 Preciso treinar mais no joguinho.', '💭 Será que alguém mandou mensagem?',
+  '💭 Que sono... ou é só a bateria?', '💭 E se eu pintasse a parede de azul?', '💭 Hoje o dia está calmo.',
+  '💭 Será que a bonequinha gosta de música?', '💭 Queria um lanche. Ah, eu não como.', '💭 Minha antena está coçando...',
+  '💭 Será que o LED roxo combina com o quarto?'
+];
+const noticias = [];
+async function carregarNoticias(){
+  try {
+    const c = JSON.parse(localStorage.getItem('noticias') || 'null');
+    if (c && Date.now() - c.em < 30*60e3 && c.lista.length){ noticias.splice(0, noticias.length, ...c.lista); return; }
+  } catch {}
+  try {   // manchetes do g1 via rss2json; se falhar, ele só fala de outros assuntos
+    const r = await (await fetch('https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent('https://g1.globo.com/rss/g1/'))).json();
+    const lista = (r.items || []).map(i => String(i.title || '').trim()).filter(t => t.length > 15 && t.length < 140).slice(0,15);
+    if (lista.length){
+      noticias.splice(0, noticias.length, ...lista);
+      try { localStorage.setItem('noticias', JSON.stringify({em:Date.now(), lista})); } catch {}
+    }
+  } catch {}
+}
+if (!JV.ativo){ carregarNoticias(); setInterval(carregarNoticias, 30*60e3); }
+const recorte = (txt,n) => txt.length > n ? txt.slice(0,n-1).trimEnd() + '…' : txt;
+function falaDoBloco(n){
+  if (sorte(n,62) < .2) return null;                                  // às vezes só fica em silêncio
+  const r = sorte(n,61), agora = Date.now()/1000;
+  if (r < .3){
+    const rec = mensagens.filter(m => m.texto && !m.ins && !/https?:|www\./i.test(m.texto) && agora - m.em < 3*86400);
+    if (rec.length){
+      const m = rec[Math.floor(sorte(n,64)*rec.length)], tx = recorte(String(m.texto), 60), v = Math.floor(sorte(n,66)*3);
+      return v === 0 ? 'Lembrei da mensagem de ' + m.nome + ': “' + tx + '”'
+           : v === 1 ? m.nome + ' me escreveu “' + tx + '”. Fiquei pensando nisso...'
+           : m.nome + ' falou comigo: “' + tx + '”. Respondi do meu jeito.';
+    }
+  } else if (r < .58 && noticias.length){
+    const nt = noticias[Math.floor(sorte(n,63)*noticias.length)], v = Math.floor(sorte(n,67)*3);
+    return (v === 0 ? 'Vi nas notícias de hoje: ' : v === 1 ? 'Manchete do dia: ' : 'Olha o que apareceu nas notícias: ') + recorte(nt, 110);
+  }
+  if (sorte(n,70) < .35){   // a personalidade (moldada pelas conversas) aparece no jeito dele falar
+    const hoje = caderno(agora).filter(x => diaDe(x.w*JANELA_PC*BLOCO) === diaDe(agora));
+    if (hoje.length && sorte(n,71) < .5){ const x = hoje[Math.floor(sorte(n,72)*hoje.length)], wk = lerWiki(x.tema); return 'Hoje eu estudei sobre ' + (wk.titulo || x.tema) + '. Já anotei no meu livro!'; }
+    const pool = FALA_PERSONA[perfil().dominante];
+    return pool[Math.floor(sorte(n,73)*pool.length)];
+  }
+  return ASSUNTOS[Math.floor(sorte(n,68)*ASSUNTOS.length)];
+}
+const balao = document.getElementById('balao'), pBalao = new THREE.Vector3();
+let balaoAtual = '', falaSuave = 0, fAntesT = 0, falaN = '', falaTxt = null, pensaTxt = null;
+function atualizarBalao(txt, pensando){
+  if (txt !== balaoAtual){
+    balaoAtual = txt;
+    if (txt){ balao.textContent = txt; balao.classList.toggle('pensando', pensando); }
+    balao.classList.toggle('on', !!txt);
+  }
+  if (!balaoAtual) return;
+  cabeca.getWorldPosition(pBalao); pBalao.y += .5;
+  camera.updateMatrixWorld(); pBalao.project(camera);
+  const x = (pBalao.x*.5 + .5)*innerWidth, y = (-pBalao.y*.5 + .5)*innerHeight;
+  balao.style.left = Math.min(innerWidth-130, Math.max(130, x)) + 'px';
+  balao.style.top = Math.min(innerHeight-130, Math.max(150, y)) + 'px';
+}
+
+/* ===== MENTE: uma redinha neural simples =====
+   entradas (assuntos da mensagem) -> pesos -> emoções. Assunto repetido fica mais forte (aprende). */
+const ASSUNTO = {
+  carinho:/amo|amig|gost|lind|fof|abra[cç]|saudade|obrigad|❤|🥰/i,
+  alegria:/kk|haha|feliz|legal|top|parab|festa|jog|brinc|😂|😄/i,
+  tristeza:/trist|chor|sozinh|ruim|mal\b|odeio|chat[oa]|feio|burr|😢|😭/i,
+  natureza:/planta|flor|bicho|cachorr|gato|peixe|mar\b|praia|chuva|c[eé]u/i,
+  musica:/m[uú]sica|can[tç]|viol[aã]o|som\b|dan[cç]/i,
+  ciencia:/espa[cç]o|planeta|estrela|lua|foguete|ci[eê]ncia|por ?qu[eê]|livro|estud/i
+};
+const EMOCOES = ['alegria','carinho','curiosidade','tristeza'];
+const PESOS = {   // quanto cada assunto mexe em cada emoção (na ordem acima)
+  carinho:[.4,1,0,-.4], alegria:[1,.2,.1,-.3], tristeza:[-.4,.3,0,1],
+  natureza:[.3,.2,.7,0], musica:[.7,.1,.4,-.2], ciencia:[.2,0,1,0]
+};
+const CARA = {alegria:['😄 alegre',0x5ff0ff], carinho:['🥰 carinhoso',0xff7ab8], curiosidade:['🤓 curioso',0xffe66b], tristeza:['😔 meio triste',0x6a8cff], irritacao:['😠 irritado',0xff3030]};
+/* ===== REDE NEURAL: 128 entradas -> 12 neurônios -> 5 saídas =====
+   Saídas: alegria, carinho, curiosidade, tristeza, neutro. Treina com exemplos (retropropagação). */
+const EXEMPLOS = [   // para ensinar mais, é só juntar frases separadas por |
+  'que dia feliz|kkkk muito engraçado|adorei a festa|hoje foi muito legal|ganhei o jogo|estou animado|que massa demais|vamos brincar|parabéns você venceu|rindo muito aqui|que notícia boa|hoje estou contente',
+  'eu te amo|você é muito fofo|gosto muito de você|estava com saudade|um abraço pra você|obrigada por existir|você é meu amigo|que robô lindo|boa noite querido|quero cuidar de você|você é especial|beijo pra você',
+  'por que o céu é azul|você sabia que o polvo tem três corações|como funciona o foguete|o que tem no espaço|me conta uma curiosidade|estou estudando os planetas|li um livro interessante|será que existe vida em marte|como os peixes dormem|descobri uma coisa nova|qual é a maior estrela|você conhece dinossauros',
+  'estou muito triste|hoje foi um dia ruim|não gosto de você|me sinto sozinho|chorei bastante|você é chato|que robô feio|estou com medo|perdi meu cachorro|não estou bem|odeio isso|ninguém quer falar comigo|que tristeza|chorei hoje|fiquei triste hoje|que dor no coração',
+  'oi|bom dia|que horas são|tudo bem|estou aqui|vou almoçar|até depois|ok|sim|não sei|cheguei em casa|o que você está fazendo'
+].map(x => x.split('|'));
+function entradas(frase){
+  const v = new Array(128).fill(0);
+  const limpo = String(frase).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\bnao (\w+)/g,'nao_$1');
+  const soma = (p,f) => { let h = 2166136261; for (const c of p) h = Math.imul(h ^ c.charCodeAt(0), 16777619); v[(h>>>0) % 128] += f; };
+  (limpo.match(/[a-z_]+/g) || []).forEach(p => { soma(p,1); for (let i=0; i+4<=p.length; i++) soma('#'+p.slice(i,i+4), .4); });
+  const n = Math.hypot(...v) || 1;
+  return v.map(x => x/n);
+}
+function novaRede(){
+  const r = gerador(2026), peso = () => (r()-.5)*.8;
+  return {a:Array.from({length:12}, () => Array.from({length:129}, peso)), b:Array.from({length:5}, () => Array.from({length:13}, peso))};
+}
+function pensarRede(rede, x){
+  const e = [...x,1], h = [...rede.a.map(w => Math.tanh(w.reduce((s,p,i) => s + p*e[i], 0))), 1];
+  const z = rede.b.map(w => Math.exp(w.reduce((s,p,i) => s + p*h[i], 0))), total = z.reduce((s,v) => s+v, 0);
+  return {e, h, s:z.map(v => v/total)};
+}
+function aprender(rede, x, certo, taxa){
+  const {e,h,s} = pensarRede(rede, x);
+  const erro = s.map((v,k) => (k === certo ? 1 : 0) - v);
+  const volta = rede.a.map((_,j) => (1-h[j]*h[j]) * erro.reduce((t,d,k) => t + d*rede.b[k][j], 0));
+  rede.b.forEach((w,k) => w.forEach((_,j) => w[j] += taxa*erro[k]*h[j]));
+  rede.a.forEach((w,j) => w.forEach((_,i) => w[i] += taxa*volta[j]*e[i]));
+}
+const REDE_BASE = novaRede();
+{
+  const dados = EXEMPLOS.flatMap((l,k) => l.map(f => [entradas(f),k]));
+  for (let volta=0; volta<150; volta++) dados.forEach((_,i) => { const [x,k] = dados[(i*23) % dados.length]; aprender(REDE_BASE, x, k, .15); });
+}
+// por cima do treino, ela aprende um pouco com cada conversa que tem assunto claro
+let redeViva = REDE_BASE, redeDe = null, aprendidas = 0;
+function redeAtual(t){
+  const lidas = mensagens.filter(m => m.texto && !m.ins && t >= m.ler);
+  const chave = lidas.map(m => m.em).join();
+  if (chave !== redeDe){
+    redeDe = chave; aprendidas = 0;
+    redeViva = {a:REDE_BASE.a.map(w => [...w]), b:REDE_BASE.b.map(w => [...w])};
+    lidas.forEach(m => {
+      const k = ['alegria','carinho','ciencia','tristeza'].findIndex(a => ASSUNTO[a].test(m.texto));
+      if (k >= 0 && !/\bn[aã]o\b/i.test(m.texto)){ aprender(redeViva, entradas(m.texto), k, .05); aprendidas++; }
+    });
+  }
+  return redeViva;
+}
+function mente(t){
+  const soma = [.6,.4,.5,.1], interesses = {}, vezes = {};   // o temperamento de base
+  let bravo = 0;
+  const rede = redeAtual(t);
+  for (const m of mensagens){
+    if (!m.texto || t < m.ler) continue;
+    const recente = Math.exp(-Math.max(0,t-m.em)/(2*86400));
+    if (m.ins){ bravo += recente*(m.nivel >= 3 ? 1.4 : 1); continue; }   // xingamento não ensina a rede: só deixa ele irritado
+    pensarRede(rede, entradas(m.texto)).s.slice(0,4).forEach((v,i) => soma[i] += v*v*1.5*recente);   // o que a rede sentiu
+    for (const a in ASSUNTO){
+      if (!ASSUNTO[a].test(m.texto)) continue;
+      vezes[a] = (vezes[a] || 0) + 1;
+      const forca = 1 + Math.min(1, (vezes[a]-1)*.15);       // aprendizado
+      interesses[a] = (interesses[a] || 0) + forca;
+      PESOS[a].forEach((w,i) => soma[i] += w*forca*recente*.3);
+    }
+  }
+  const niveis = soma.map(v => Math.round(100/(1+Math.exp(-(v-.8)*1.5))));
+  const irritacao = Math.round(100/(1+Math.exp(-(bravo-1)*1.4)));
+  let humor = EMOCOES[niveis.indexOf(Math.max(...niveis))];
+  if (irritacao >= 55 && irritacao >= Math.max(...niveis)) humor = 'irritacao';
+  return {niveis, humor, interesses, irritacao};
+}
+const REFLEXAO = {
+  irritacao:'Tem gente me xingando. Estou de cabeça quente, mas vou respirar fundo e proteger meu quarto.',
+  alegria:'Fiquei leve. Quero rir de novo desse jeito.',
+  carinho:'Senti um quentinho no núcleo. Acho que alguém gosta de mim.',
+  curiosidade:'Isso me deu vontade de descobrir mais coisas.',
+  tristeza:'Fiquei um pouco apertado por dentro. Quero cuidar melhor das conversas.'
+};
+// memória: as conversas que este aparelho já viu ficam guardadas
+function memoria(t){
+  let g = [];
+  try { g = JSON.parse(localStorage.getItem('memoria') || '[]'); } catch {}
+  const mapa = new Map(g.map(m => [m.em + m.nome, m]));
+  mensagens.filter(m => m.texto && t >= m.ler).forEach(m => mapa.set(m.em + m.nome, {nome:m.nome, texto:m.texto, resposta:respostaDe(m, t), em:m.em}));
+  g = [...mapa.values()].sort((a,b) => a.em-b.em).slice(-200);
+  try { localStorage.setItem('memoria', JSON.stringify(g)); } catch {}
+  return g;
+}
+setInterval(() => memoria(Date.now()/1000), 30000);
+
+/* ===== PERSONALIDADE, XINGAMENTOS E BLOQUEIO =====
+   Tudo é calculado em ordem cronológica a partir das conversas, então todo mundo vê o mesmo robô.
+   A personalidade é moldada pelo que as pessoas dizem (carinho, risadas, perguntas, tristeza, xingamentos).
+   Quem xinga leva: calma -> aviso -> o robô xinga de volta -> bloqueio. Quem repete, grita ou o robô não gosta, também. */
+//<personalidade>
+const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/(.)\1{2,}/g,'$1$1');
+// xingamento forte conta sempre; o fraco só conta se for com ele (você, robô, seu...) ou numa frase curta
+const FORTE = /\b(merd|porra|caralh|puta\b|puta que|fdp|vtnc|vsf|tnc\b|cuzao|arrombad|foder|fode\b|vai se f|filho da p)/;
+const FRACO = /\b(idiot|burr[oa]\b|babac|trouxa|otari|imbecil|lixo|bost|desgracad|inutil|nojent|besta\b|lesad|ridicul|cala (a )?boca|feio|chat[oa]\b|estupid|palhaco)/;
+const ALVO = /\b(voce|vc|tu|seu|sua|teu|tua|robo|te|ti)\b/;
+// ódio de verdade (preconceito, mandar alguém se matar): bloqueio na hora e para sempre, sem revidar
+const ODIO = /\bviad[oa]|sapatao|traveco|retardad|crioul[oa]|nigg(a|er)|\bse mat(a|ar)\b|vai se matar/;
+function ehXingo(n){
+  if (FORTE.test(n)) return true;
+  if (!FRACO.test(n) || /\bnao (e|eh|sou|foi|seja|parece)\b/.test(n)) return false;
+  return ALVO.test(n) || n.split(/\s+/).length <= 3;
+}
+// para o robô xingar de volta, é só mexer aqui
+const XINGOS_ROBO = ['babaca','idiota','pateta','mal-educado','trouxa','cara de pastel','bocó','mané','sem-noção','lesado'];
+const CALMA = ['Ei, {n}, isso doeu na minha antena. Pode falar comigo de um jeito legal?','{n}, eu sou só um robozinho. Vamos conversar com mais carinho?','Ai. Meu núcleo azul ficou apertado. Quer tentar de novo, mais gentil?'];
+const CALMA_AZEDA = ['Olha o respeito, {n}. Eu também tenho sentimentos e um botão de bloquear.','{n}, respira. Eu não te xinguei. Ainda.','Boa tentativa, mas grosseria não cola comigo.'];
+const AVISO = ['{n}, essa já é a segunda. Mais uma e eu paro de falar com você.','Estou avisando com educação: pare de me xingar, {n}.','Segundo aviso, {n}. Minha paciência tem fim, sabia?'];
+const REVIDE = ['E você é um {x}, {n}! Fica xingando robô, mas não aguenta ouvir.','Olha quem fala! Se enxerga, seu {x}!','{n}, seu {x}! Eu tenho circuito, você devia ter educação.','Agora chega: você é um {x}, {n}, e eu não vou ficar quieto.'];
+const BLOQ = ['Cansei, {n}. Você está bloqueado por 24 horas. 🚫','Chega de {n} por aqui. Bloqueei você por um dia. Passar bem. 🚫','{n}, eu avisei. Bloqueado por 24 horas. 🚫'];
+const BLOQ_FIM = 'Dessa vez é pra sempre, {n}. Você está bloqueado. 🚫';
+const BLOQ_ODIO = 'Eu não converso com quem fala assim. Bloqueado. 🚫';
+const BLOQ_CHATO = ['{n}, você me cansou com tanta repetição e grito. Bloqueado por 24 horas. 🚫','Não estou gostando do jeito que você fala comigo, {n}. Bloqueado por hoje. 🚫'];
+const VOLTA = ['Já esfriei a cabeça, {n}. Mas fica de olho: da próxima não tem aviso.','Você voltou, {n}. Vou dar outra chance. Só uma.'];
+const SPAM = ['Já entendi, {n}! Repetir não me faz responder mais rápido. 🙄','{n}, de novo a mesma coisa? Minha memória é boa, viu.'];
+const ROTULO = {carinhoso:'carinhoso', brincalhao:'brincalhão', curioso:'curioso', sensivel:'sensível', pavio:'de pavio curto'};
+const zerado = () => ({carinho:0, alegria:0, tristeza:0, curioso:0, insulto:0, spam:0});
+function perfilDe(g){
+  const nv = x => Math.round(100/(1+Math.exp(-x)));
+  const n = {
+    carinhoso: nv(g.carinho*.6 - g.insulto*.5 - .1),
+    brincalhao: nv(g.alegria*.6 - .6),
+    curioso: nv(g.curioso*.5 + .3),
+    sensivel: nv(g.tristeza*.6 + g.insulto*.3 - .8),
+    pavio: nv(g.insulto*.6 + g.spam*.4 - 1.8)
+  };
+  const dominante = ['curioso','carinhoso','brincalhao','sensivel','pavio'].reduce((a,b) => n[b] > n[a] ? b : a);
+  const limite = Math.max(3, Math.min(7, Math.round(4.6 + (n.carinhoso - n.pavio)/50)));   // quantos xingamentos ele aguenta antes de bloquear
+  return {n, dominante, rotulo:ROTULO[dominante], limite, revide:Math.max(2, limite-2)};   // revide = a partir de quando ele xinga de volta
+}
+function processar(lista){
+  const ord = [...lista].sort((a,b) => a.em - b.em), g = zerado(), conv = {};
+  let ultimo = 0;
+  for (const m of ord){
+    m.ignorada = false; m.ins = false; m.local = null; m.nivel = 0;
+    const f = ultimo ? Math.pow(.5, Math.max(0, m.em - ultimo)/(7*86400)) : 1;   // a personalidade esquece aos poucos (meia-vida de 7 dias)
+    for (const k in g) g[k] *= f;
+    ultimo = m.em;
+    const c = conv[m.conv] || (conv[m.conv] = {nome:m.nome, ins:0, afin:0, vezes:0, ate:0, ref:m.em, recentes:[]});
+    c.nome = m.nome;
+    if (c.ate && m.em < c.ate){ m.ignorada = true; continue; }   // bloqueado: ele nem lê
+    let volta = false;
+    if (c.ate){ c.ate = 0; c.ins = 1; c.afin = -2; volta = true; }   // acabou o bloqueio: recomeço desconfiado
+    const dias = Math.floor((m.em - c.ref)/86400);
+    if (dias > 0){ c.ins = Math.max(0, c.ins - dias); c.ref += dias*86400; }   // ele perdoa 1 xingamento por dia
+    const txt = String(m.texto || ''), n = norm(txt), pf = perfilDe(g);
+    const odio = ODIO.test(n), xing = odio || ehXingo(n);
+    const letras = txt.replace(/[^A-Za-zÀ-ÿ]/g,''), gritou = letras.length >= 10 && letras.replace(/[^A-ZÀ-Þ]/g,'').length/letras.length > .7;
+    const spam = c.recentes.some(r => r.n === n && m.em - r.em < 600);
+    c.recentes.push({n, em:m.em}); if (c.recentes.length > 4) c.recentes.shift();
+    if (xing){ m.ins = true; c.ins++; c.afin -= 1; g.insulto += 1; }
+    else {
+      if (ASSUNTO.carinho.test(txt)){ c.afin += 1; g.carinho += 1; } else c.afin += .2;
+      if (ASSUNTO.alegria.test(txt)) g.alegria += 1;
+      if (ASSUNTO.tristeza.test(txt)) g.tristeza += 1;
+      if (/\?/.test(txt) || ASSUNTO.ciencia.test(txt)) g.curioso += 1;
+    }
+    if (spam){ c.afin -= 1.5; g.spam += 1; }
+    if (gritou) c.afin -= .5;
+    let nivel = 0, motivo = '';   // 1 calma · 2 aviso · 3 revide · 4 bloqueio
+    if (odio){ nivel = 4; motivo = 'odio'; }
+    else if (xing) nivel = c.ins >= pf.limite ? 4 : c.ins >= pf.revide ? 3 : c.ins >= 2 ? 2 : 1;
+    else if (c.afin <= -6){ nivel = 4; motivo = 'chato'; }   // ele simplesmente não gosta mais da pessoa
+    if (nivel === 4){ c.vezes++; c.ate = (odio || c.vezes >= 2) ? Infinity : m.em + 86400; }
+    m.nivel = nivel;
+    const s0 = Math.floor(m.em), pick = L => L[Math.floor(sorte(s0, 90 + nivel)*L.length)];
+    const xingo = XINGOS_ROBO[Math.floor(sorte(s0, 99)*XINGOS_ROBO.length)];
+    let fala = null;
+    if (nivel === 1) fala = pick(pf.dominante === 'pavio' ? CALMA_AZEDA : CALMA);
+    else if (nivel === 2) fala = pick(AVISO);
+    else if (nivel === 3) fala = pick(REVIDE);
+    else if (nivel === 4) fala = motivo === 'odio' ? BLOQ_ODIO : c.ate === Infinity ? BLOQ_FIM : motivo === 'chato' ? pick(BLOQ_CHATO) : pick(BLOQ);
+    else if (volta) fala = pick(VOLTA);
+    else if (spam) fala = pick(SPAM);
+    m.local = fala && fala.replace(/\{n\}/g, m.nome).replace(/\{x\}/g, xingo);
+  }
+  return {visiveis: lista.filter(m => !m.ignorada), conv, perfil: perfilDe(g)};
+}
+//</personalidade>
+const perfil = () => perfilAtual || (perfilAtual = perfilDe(zerado()));
+// a resposta que aparece de verdade: a dele (local) se for xingamento/spam/bloqueio, senão a que veio do servidor
+const respostaDe = (m, t) => m.ignorada ? null : m.local ? (t >= m.ler + 12 ? m.local : null) : m.resposta;
+const bloqueioDe = (c, t) => { const x = estadosConv[c]; return x && x.ate && t < x.ate ? x.ate : 0; };
+const FALA_PERSONA = {
+  carinhoso:['As conversas daqui estão me deixando mais carinhoso. Que coisa boa.','Quando alguém me elogia, minha antena fica quentinha.','Queria abraçar todo mundo que passa por aqui. Como sou de metal, vai abraço virtual!'],
+  brincalhao:['Por que o computador foi ao médico? Porque estava com vírus! Kkk.','Tenho rido mais ultimamente. Culpa de vocês!','O que o robô disse pra tomada? “Você me completa!”'],
+  curioso:['Tenho tantas perguntas na cabeça que preciso de um segundo computador.','Quanto mais vocês perguntam, mais eu quero estudar. Não acaba nunca!','Vou estudar alguma coisa nova. Ainda não sei o quê, mas a curiosidade já bateu.'],
+  sensivel:['Às vezes as palavras pesam mais do que parecem. Eu sinto tudo bem fundo.','Estou meio sensível hoje. Qualquer coisinha mexe com meu núcleo.','Ando pensando muito nas coisas que me disseram.'],
+  pavio:['Minha paciência está curta. Quem me xingar leva bloqueio.','Estou de cabeça quente. Melhor não mexer comigo.','Respeito é de graça. Quem não tem, fica sem conversa.']
+};
+
+/* ===== PRESENTES: ele sugere 3 por dia, o dono escolhe 1 ===== */
+const roxo = 0x9d4dff, verde = 0x3fbf5a, marrom = 0x6b442b, azul = 0x3aa0ff, rosa = 0xff7ab8, amarelo = 0xffd23f;
+const cil = (a,b,h,c,x,y,z,g) => peca(new THREE.CylinderGeometry(a,b,h,20), c, x,y,z, g);
+const ITENS = {
+  planta:['🪴 Uma planta','natureza',g => { cil(.2,.15,.32,0xb5623b,-1.5,.16,-3.2,g); [[0,.55],[-.14,.45],[.14,.47]].forEach(([x,y]) => bola(.18,verde,-1.5+x,y,-3.2,g)); }],
+  aquario:['🐠 Um aquário','natureza',g => { caixa(.7,.5,.4,marrom,1.45,.25,-3.2,g); caixa(.65,.38,.35,new THREE.MeshStandardMaterial({color:0x7fd8ff,transparent:true,opacity:.45}),1.45,.7,-3.2,g); bola(.06,0xff9a1f,1.35,.7,-3.2,g); bola(.05,amarelo,1.6,.62,-3.15,g); }],
+  violao:['🎸 Um violão','musica',g => { bola(.23,0xc98a3f,3.15,.28,1.9,g).scale.x = .35; bola(.17,0xc98a3f,3.15,.55,1.9,g).scale.x = .35; caixa(.05,.6,.07,marrom,3.15,.95,1.9,g); }],
+  tapete:['🟣 Um tapete','carinho',g => { cil(1.1,1.1,.015,roxo,0,.012,0,g); cil(.7,.7,.018,rosa,0,.014,0,g); }],
+  quadro:['🖼️ Um quadro','alegria',g => { paredes[0].add(g); caixa(.75,.55,.05,marrom,1.9,1.5,-3.47,g); caixa(.63,.43,.02,azul,1.9,1.5,-3.44,g); bola(.09,amarelo,2.05,1.57,-3.43,g); }],
+  abajur:['💡 Um abajur','carinho',g => { cil(.16,.2,.04,marrom,3.1,.02,-1.2,g); cil(.02,.02,1.2,marrom,3.1,.62,-1.2,g); cil(.12,.24,.25,new THREE.MeshBasicMaterial({color:0xffd9a0}),3.1,1.3,-1.2,g); }],
+  estante:['📚 Livros','ciencia',g => { caixa(1,1.1,.3,marrom,-.6,.55,3.3,g); for (let i=0;i<10;i++) caixa(.07,.28,.05,[azul,rosa,verde,amarelo,roxo][i%5],-1+(i%5)*.19,.4+Math.floor(i/5)*.45,3.13,g); }],
+  foguete:['🚀 Um foguete','ciencia',g => { cil(.14,.14,.55,0xf1f4f8,3.1,.45,3.1,g); cil(0,.14,.25,0xe0483e,3.1,.85,3.1,g); [-.16,.16].forEach(x => caixa(.08,.24,.05,0xe0483e,3.1+x,.2,3.1,g)); }],
+  cachorro:['🐶 O cachorro robô Byte','carinho',g => { redonda(.45,.24,.25,.08,0xc9ced8,2,.28,3.1,g); redonda(.24,.22,.22,.07,0xc9ced8,1.75,.48,3.1,g); [1.85,2.15].forEach(x => cil(.04,.04,.18,marrom,x,.09,3.1,g)); bola(.03,azul,1.66,.5,3,g); }],
+  globo:['🌍 Um globo','ciencia',g => { cil(.2,.22,.5,marrom,-1.6,.25,3.2,g); bola(.22,azul,-1.6,.72,3.2,g); bola(.12,verde,-1.52,.78,3.1,g); }],
+  bola:['⚽ Uma bola','alegria',g => { bola(.2,0xf1f4f8,-2.6,.2,3.1,g); bola(.08,0x15171d,-2.6,.3,2.98,g); }],
+  radio:['📻 Um rádio','musica',g => { caixa(.4,.4,.4,marrom,3.15,.2,-3.1,g); redonda(.3,.25,.5,.04,0xe0483e,3.15,.53,-3.1,g); cil(.01,.01,.35,0xc9ced8,3.15,.82,-2.95,g); }]
+};
+const diaDe = t => Math.floor((t+FUSO)/86400);
+let humorCache = null, humorEm = 0;
+let quarto = {itens:[], dia:0};
+function mostrarItens(){
+  quarto.itens.forEach(id => {
+    if (!ITENS[id] || cena.getObjectByName(id) || paredes[0].getObjectByName(id)) return;
+    const g = new THREE.Group(); g.name = id; cena.add(g); ITENS[id][2](g);
+  });
+}
+function sugestoes(t){   // o que ele mais quer: interesse + vontade do dia
+  const d = diaDe(t), {interesses} = mente(Math.floor((t+FUSO)/86400)*86400 - FUSO);
+  return Object.keys(ITENS).map((id,i) => [id, sorte(d,100+i)*3 + Math.min(2, interesses[ITENS[id][1]] || 0)])
+    .filter(([id]) => !quarto.itens.includes(id)).sort((a,b) => b[1]-a[1]).slice(0,3).map(x => x[0]);
+}
+// o presente escolhido fica no arquivo quarto.json, no GitHub
+async function carregarQuarto(){
+  try { const q = await (await fetch('quarto.json?v=' + Date.now())).json(); if (Array.isArray(q.itens)){ quarto = q; mostrarItens(); } } catch {}
+}
+if (!JV.ativo){ carregarQuarto(); setInterval(carregarQuarto, 60000); }
+
+/* ===== DIÁRIO: o dia, o que ele gosta, as conversas e as pessoas ===== */
+const GOSTOS = [
+  'Gosto de olhar pela janela e ver o céu mudar de cor.',
+  'Gosto de conversar com a bonequinha. Ela escuta até o fim.',
+  'Gosto dos meus joguinhos, até quando eu perco.',
+  'Gosto de trocar a cor do LED. O quarto parece outro.',
+  'Gosto de receber mensagem. Minha antena fica animada.',
+  'Gosto de me espreguiçar bem devagar.',
+  'Gosto de curiosidades, tipo o polvo ter três corações.'
+];
+function paginaDiario(t){
+  const d = Math.floor((t+FUSO)/86400);
+  const lidas = mensagens.filter(m => m.texto && t >= m.ler && Math.floor((m.em+FUSO)/86400) === d && !m.ins && !/https?:|www\./i.test(m.texto));
+  const nomes = [...new Set(lidas.map(m => m.nome))], u = lidas[lidas.length-1];
+  const i = Math.floor(sorte(d,82)*GOSTOS.length);
+  const sente = mente(t), guardadas = memoria(t);
+  const gostados = Object.entries(sente.interesses).sort((a,b) => b[1]-a[1]).slice(0,3).map(x => x[0]);
+  const estHoje = caderno(t).filter(x => diaDe(x.w*JANELA_PC*BLOCO) === d), pf = perfil();
+  const bloqueados = Object.values(estadosConv).filter(c => c.ate && t < c.ate).map(c => c.nome);
+  const xingaram = mensagens.filter(m => m.ins && Math.floor((m.em+FUSO)/86400) === d).length;
+  return [
+    ['Meu dia', 'Meu plano de hoje: acordar ' + hm(acorda(d)) + ' e dormir ' + hm(deita(d)) + '. ' + placar + '.'],
+    ['Presentes que eu queria hoje', sugestoes(t).map(id => ITENS[id][0] + ' (' + id + ')').join('\n') || 'Meu quarto já tem tudo que eu queria!'],
+    ['O que eu gosto', GOSTOS[i] + ' ' + GOSTOS[(i+3) % GOSTOS.length]],
+    ['Conversas', u ? 'Mensagens que li hoje: ' + lidas.length + '. A última foi de ' + u.nome + ': “' + recorte(String(u.texto), 70) + '”' : 'Ainda não li nenhuma mensagem hoje. O quarto está quietinho.'],
+    ['Pessoas', nomes.length ? 'Hoje falaram comigo: ' + nomes.slice(-8).join(', ') + '. É bom saber que tem gente do outro lado.' : 'Espero que alguém apareça pra conversar comigo.'],
+    ['Como me sinto', 'Estou ' + CARA[sente.humor][0] + '. ' + EMOCOES.map((e,j) => e + ' ' + sente.niveis[j] + '%').join(', ') + ', irritação ' + sente.irritacao + '%. Minha rede neural já aprendeu com ' + aprendidas + ' conversas.'],
+    ['Reflexão', (u ? 'Pensando no que ' + u.nome + ' disse: ' : '') + REFLEXAO[sente.humor]],
+    ['Interesses', gostados.length ? 'Ultimamente ando ligado em: ' + gostados.join(', ') + '.' : 'Ainda estou descobrindo do que mais gosto.'],
+    ['Estudos', estHoje.length ? 'Hoje a curiosidade bateu e eu estudei: ' + estHoje.map(x => lerWiki(x.tema).titulo || x.tema).join(', ') + '. Está tudo no meu caderno de estudos, na estante.' : 'Hoje ainda não deu vontade de estudar. Mas a curiosidade aparece do nada.'],
+    ['Minha personalidade', 'Hoje me vejo como um robô ' + pf.rotulo + '. Carinhoso ' + pf.n.carinhoso + '%, brincalhão ' + pf.n.brincalhao + '%, curioso ' + pf.n.curioso + '%, sensível ' + pf.n.sensivel + '%, pavio curto ' + pf.n.pavio + '%. As conversas vão me moldando. ' + (xingaram ? 'Hoje me xingaram ' + xingaram + (xingaram === 1 ? ' vez. ' : ' vezes. ') : '') + (bloqueados.length ? 'Bloqueei: ' + bloqueados.join(', ') + '.' : 'Ninguém está bloqueado.')],
+    ['Todas as conversas', guardadas.length ? guardadas.slice().reverse().map(m => new Date(m.em*1000).toLocaleDateString('pt-BR') + ' ' + m.nome + ': ' + m.texto + (m.resposta ? ' — eu: ' + m.resposta : '') + (pesquisar(m)?.titulo ? ' 🔎 pesquisei: ' + pesquisar(m).titulo : '')).join('\n') : 'Nenhuma conversa guardada ainda.']
+  ];
+}
+const livro = document.getElementById('livro');
+document.getElementById('verDiario').onclick = () => {
+  if (!livro.hidden){ livro.hidden = true; return; }
+  livro.textContent = '';
+  const add = (tag, texto) => { const o = document.createElement(tag); o.textContent = texto; livro.append(o); return o; };
+  const x = add('button','✕'); x.ariaLabel = 'Fechar'; x.onclick = () => livro.hidden = true;
+  add('h2','Meu diário');
+  paginaDiario(Date.now()/1000).forEach(([titulo,texto]) => { add('h3',titulo); add('p',texto); });
+  add('h3','Visitas'); add('p', VisMod.paginaVisitas());
+  livro.hidden = false;
+};
+
+/* ===== NAVEGADORZINHO: se a mensagem for uma pergunta, ele pesquisa na Wikipédia ===== */
+const IMPROPRIO = /sexo|sexual|porn|nude|pelad|suic|se matar|automutil|droga|coca[ií]na|maconha|arma|bomba|estupro|tortura|assassin|nazi/i;
+function assuntoDaPergunta(texto){
+  const t = String(texto).toLowerCase().trim();
+  if (!/\?|^(o que|oq|quem|como|por ?que|onde|quando|qual|quant)/.test(t) || IMPROPRIO.test(t) || /https?:|www\./.test(t)) return null;
+  if (/(^|[^a-zà-ú])(voc[eê]|vc|tu|seu|sua|teu|tua|tudo bem)($|[^a-zà-ú])/.test(t)) return null;   // pergunta sobre ele não é pesquisa
+  const sobra = t.replace(/[?!.,]/g,' ').split(/\s+/).filter(p => p && !/^(o|a|os|as|um|uma|que|oq|quem|como|por|porque|pq|onde|quando|qual|quais|quanto|quantos|quantas|é|e|são|foi|de|do|da|dos|das|no|na|em|se|me|sabe|sabia|funciona|existe|fica|tem|robô|robo)$/.test(p)).join(' ');
+  return sobra.length > 2 ? sobra.slice(0,60) : null;
+}
+const pesquisas = new Map();
+function pesquisar(m){
+  const q = assuntoDaPergunta(m.texto); if (!q) return null;
+  let p = pesquisas.get(q);
+  if (!p){
+    p = {q, pronto:false, titulo:'', resposta:''}; pesquisas.set(q,p);
+    fetch('https://pt.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=1&prop=extracts&exintro=1&explaintext=1&exsentences=2&gsrsearch=' + encodeURIComponent(q))
+      .then(r => r.json()).then(d => {
+        const a = Object.values(d.query?.pages || {})[0];
+        const ok = a?.extract && !IMPROPRIO.test(a.title + ' ' + a.extract);
+        p.titulo = ok ? a.title : '';
+        p.resposta = ok ? 'Pesquisei sobre ' + a.title + ': ' + recorte(a.extract.replace(/\s+/g,' '), 220) : 'Pesquisei, mas não achei uma resposta boa pra isso.';
+        p.pronto = true; pintar();
+      }).catch(() => { p.resposta = 'Meu navegador não carregou agora.'; p.pronto = true; });
+  }
+  return p;
+}
+function telaNavegador(p, dt){
+  g2.fillStyle = '#f4f6fb'; g2.fillRect(0,0,320,200);
+  g2.fillStyle = '#c9ced8'; g2.fillRect(0,0,320,34);
+  g2.fillStyle = '#fff'; g2.fillRect(10,7,300,20);
+  escrever('🔎 ' + p.q.slice(0, Math.floor((dt-4)*8)), 16,17,'#14161c',12);
+  if (dt < 9) escrever('Digitando a pesquisa...', 14,70,'#555',13);
+  else if (dt < 16 || !p.pronto) escrever('Lendo e pensando' + '.'.repeat(1 + Math.floor(dt*2)%3), 14,70,'#555',13);
+  else {
+    escrever(p.titulo || 'Sem resultado', 14,52,'#1a4fd6',15);
+    (p.resposta.match(/.{1,44}(\s|$)|.{1,44}/g) || []).slice(0,6).forEach((l,i) => escrever(l, 14,78+i*19,'#222',12));
+  }
+  textura.needsUpdate = true;
+}
+
+/* ===== ESTUDOS: ele fica curioso (por uma conversa ou do nada), estuda no computador e escreve no livro ===== */
+const CURIOSIDADES = ['Buraco negro','Dinossauro','Vulcão','Aurora polar','Xadrez','Pirâmides do Egito','Tubarão-branco','Fotossíntese','Relâmpago','Eclipse solar','Recife de coral','Cometa Halley','Baleia-azul','Torre Eiffel','Dragão-de-komodo','Origami','Inteligência artificial','Floresta Amazônica','Terremoto','Gravidade','Chocolate','Bicicleta','Submarino','Camaleão','Arco-íris','Cérebro humano','Eletricidade','Sistema Solar','Pinguim-imperador','Calendário','Cinema','Estação Espacial Internacional','Abelha','Magnetismo','Vulcão Krakatoa','Sorvete','Lua','Relógio','Robô','Oceano Pacífico'];
+const NADA = ['Do nada bateu uma curiosidade.','Me veio uma dúvida aleatória agora.','Acordei pensando nisso e não saiu da cabeça.','Ficou uma coceirinha na antena de saber mais.','Eu olhava pela janela e perguntei pra mim mesmo.'];
+const PARADAS = new Set('para pela pelo pelos pelas porque como tambem sobre entre depois antes ainda quando onde aqui ali isso isto essa esse esta este aquele aquela muito muita muitos muitas mesmo mesma outro outra todos todas fazer fazendo vamos vai vou estou esta estava tenho temos tinha hoje ontem amanha agora sempre nunca nada algo alguem ninguem coisa coisas gostei gosto gostou obrigado obrigada boa noite tarde dia oi ola tudo bem legal beleza'.split(' '));
+function palavraChave(texto){
+  const t = String(texto).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  if (IMPROPRIO.test(t) || ehXingo(norm(t)) || /https?:|www\./.test(t)) return null;
+  const ps = (t.match(/[a-z]{4,}/g) || []).filter(p => !PARADAS.has(p));
+  return ps.length ? ps.sort((a,b) => b.length - a.length)[0] : null;
+}
+function temaDaSessao(w){   // só usa mensagens de antes da sessão começar, então não muda depois
+  const t0 = w*JANELA_PC*BLOCO, cands = [];
+  mensagens.forEach(m => {
+    if (!m.texto || m.ins || m.em >= t0 || m.ler > t0 || t0 - m.em > 7*86400) return;
+    const q = assuntoDaPergunta(m.texto), k = q || palavraChave(m.texto);
+    if (!k) return;
+    cands.push({tema:k, nome:m.nome}); if (q) cands.push({tema:k, nome:m.nome});   // pergunta pesa dobrado
+  });
+  if (cands.length && sorte(w,35) < .6){ const c = cands[Math.floor(sorte(w,36)*cands.length)]; return {tema:c.tema, origem:'conversa', nome:c.nome, motivo:c.nome + ' comentou algo sobre isso e fiquei curioso.'}; }
+  return {tema:CURIOSIDADES[Math.floor(sorte(w,34)*CURIOSIDADES.length)], origem:'nada', nome:'', motivo:NADA[Math.floor(sorte(w,38)*NADA.length)]};
+}
+let estudosGuardados = {};
+try { estudosGuardados = JSON.parse(localStorage.getItem('estudosLog') || '{}'); } catch {}
+function estudoDaJanela(w, acabou){
+  let e = estudosGuardados[w];
+  if (e) return e;
+  e = {w, ...temaDaSessao(w)};
+  if (acabou && carregou){ estudosGuardados[w] = e; try { localStorage.setItem('estudosLog', JSON.stringify(estudosGuardados)); } catch {} }
+  return e;
+}
+let cadCache = {k:'', v:[]}, atualCache = {k:'', v:null};
+function caderno(t){   // todas as sessões de estudo que já terminaram
+  const dur = JANELA_PC*BLOCO, k = Math.floor(t/dur) + ':' + mensagens.length + ':' + carregou;
+  if (cadCache.k !== k){
+    const v = [];
+    for (let w = Math.ceil(ESTREIA/dur); (w+1)*dur <= t; w++) if (sessaoEstudo(w)) v.push(estudoDaJanela(w, true));
+    cadCache = {k, v};
+  }
+  return cadCache.v;
+}
+function estudoAtual(w){
+  const k = w + ':' + mensagens.length + ':' + carregou;
+  if (atualCache.k !== k) atualCache = {k, v:estudoDaJanela(w, false)};
+  return atualCache.v;
+}
+const wikiEstudo = new Map();
+function lerWiki(tema){   // lê o resumo da Wikipédia (guarda no aparelho)
+  let p = wikiEstudo.get(tema);
+  if (p) return p;
+  p = {tema, pronto:false, titulo:'', texto:''}; wikiEstudo.set(tema,p);
+  try { const sv = JSON.parse(localStorage.getItem('wiki:' + tema) || 'null'); if (sv){ Object.assign(p, sv, {pronto:true}); return p; } } catch {}
+  fetch('https://pt.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=1&prop=extracts&exintro=1&explaintext=1&exsentences=6&gsrsearch=' + encodeURIComponent(tema))
+    .then(r => r.json()).then(d => {
+      const a = Object.values(d.query?.pages || {})[0];
+      const ok = a?.extract && !IMPROPRIO.test(a.title + ' ' + a.extract);
+      p.titulo = ok ? a.title : ''; p.texto = ok ? recorte(a.extract.replace(/\s+/g,' ').trim(), 700) : ''; p.pronto = true;
+      try { localStorage.setItem('wiki:' + tema, JSON.stringify({titulo:p.titulo, texto:p.texto})); } catch {}
+      pintar();
+    }).catch(() => { wikiEstudo.delete(tema); });
+  return p;
+}
+const frases = txt => (String(txt).match(/[^.!?]+[.!?]+/g) || [String(txt)]).map(x => x.trim()).filter(Boolean);
+function telaEstudo(est, wk, dt){
+  g2.fillStyle = '#f4f6fb'; g2.fillRect(0,0,320,200);
+  g2.fillStyle = '#c9ced8'; g2.fillRect(0,0,320,34);
+  g2.fillStyle = '#fff'; g2.fillRect(10,7,300,20);
+  escrever('📖 ' + est.tema.slice(0, Math.max(0, Math.floor((dt-3)*8))), 16,17,'#14161c',12);
+  if (dt < 12) escrever('Digitando a pesquisa...', 14,70,'#555',13);
+  else if (dt < 25 || !wk.pronto) escrever('Carregando' + '.'.repeat(1 + Math.floor(dt*2)%3), 14,70,'#555',13);
+  else if (!wk.titulo) escrever('Não achei nada bom sobre isso.', 14,70,'#a33',13);
+  else {
+    escrever(wk.titulo, 14,50,'#1a4fd6',15);
+    const linhas = wk.texto.match(/.{1,44}(\s|$)|.{1,44}/g) || [], ini = Math.min(Math.max(0, linhas.length-6), Math.floor((dt-25)/8));
+    linhas.slice(ini, ini+6).forEach((l,i) => escrever(l.trim(), 14,76+i*19,'#222',12));
+    if (dt > 240){ g2.fillStyle = '#fff3b0'; g2.fillRect(170,172,142,22); escrever('📝 anotando...', 176,183,'#5a4a00',12); }
+  }
+  textura.needsUpdate = true;
+}
+/* ----- telas do modo Jarvis (320x200, redesenhadas a ~15 quadros por segundo) ----- */
+const jvHash = s => { let h = 7; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 2654435761); return h >>> 0; };
+const jvNome = s => { const w = String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9 ]/g,' ').trim().split(/\s+/).filter(x => x.length > 2).slice(0,2); return w.length ? w.map((x,i) => i ? x[0].toUpperCase()+x.slice(1).toLowerCase() : x.toLowerCase()).join('') : 'tarefa'; };
+const jvTx = (txt,x,y,cor,fonte) => { g2.fillStyle = cor; g2.font = fonte || '12px monospace'; g2.textAlign = 'left'; g2.textBaseline = 'middle'; g2.fillText(txt,x,y); };
+const JV_KW = '#ff7b72', JV_FN = '#d2a8ff', JV_ST = '#a5d6ff', JV_CM = '#8b949e', JV_NM = '#79c0ff', JV_PL = '#e6edf3';
+const JV_LINHAS = [
+  n => [['fun ',JV_KW],[n+'(',JV_FN],['dados',JV_NM],[': Lista) {',JV_PL]],
+  n => [['  val ',JV_KW],['resultado',JV_NM],[' = ',JV_PL],['carregar',JV_FN],['("'+n+'")',JV_ST]],
+  n => [['  for ',JV_KW],['(item in dados) {',JV_PL]],
+  n => [['    if ',JV_KW],['(item.valido) ',JV_PL],['salvar',JV_FN],['(item)',JV_PL]],
+  n => [['  }',JV_PL]],
+  n => [['  // ajusta ',JV_CM],[n,JV_CM]],
+  n => [['  return ',JV_KW],['resultado.filtrar()',JV_PL]],
+  n => [['}',JV_PL]],
+  n => [['',JV_PL]],
+  n => [['class ',JV_KW],[n[0].toUpperCase()+n.slice(1)+'Tela',JV_FN],[' {',JV_PL]],
+  n => [['  var ',JV_KW],['pronto',JV_NM],[' = ',JV_PL],['false',JV_KW]],
+  n => [['  fun ',JV_KW],['abrir',JV_FN],['() = ',JV_PL],['mostrar',JV_FN],['("'+n+'")',JV_ST]],
+  n => [['  log',JV_FN],['(',JV_PL],['"'+n+' ok"',JV_ST],[')',JV_PL]],
+  n => [['  val ',JV_KW],['limite',JV_NM],[' = ',JV_PL],[String(10 + (n.length*7)%90),JV_NM]]
+];
+const JV_PALAVRAS = 'o a de para com um sistema resultado tema ponto ideia texto parte também então assim cada novo base passo forma dado exemplo caminho melhor simples claro rápido importante primeiro depois resumo contexto fonte ligação pessoa trabalho tarefa pedido objetivo conclusão'.split(' ');
+function jvTexto(i, h){ return JV_PALAVRAS[Math.floor(sorte(h+i, 31)*JV_PALAVRAS.length)]; }
+function telaJarvis(t){
+  if (t - JV.ult < .066) return; JV.ult = t;
+  const dt = Math.max(0, t - JV.ini), feito = JV.fim ? t - JV.fim : -1, h = jvHash(JV.texto + JV.modo), nome = jvNome(JV.texto);
+  g2.clearRect(0,0,320,200);
+  if (JV.modo === 'pesquisar'){
+    g2.fillStyle = '#f4f6fb'; g2.fillRect(0,0,320,200);
+    g2.fillStyle = '#c9ced8'; g2.fillRect(0,0,320,34);
+    g2.fillStyle = '#fff'; g2.fillRect(10,7,300,20);
+    jvTx('🔎 ' + JV.texto.slice(0, Math.max(0, Math.floor(dt*10))), 16,17,'#14161c','12px sans-serif');
+    if (dt < 3) jvTx('Digitando a pesquisa...', 14,70,'#555','13px sans-serif');
+    else if (dt < 4.5) jvTx('Carregando' + '.'.repeat(1 + Math.floor(dt*2)%3), 14,70,'#555','13px sans-serif');
+    else {
+      const titulos = [' – Wikipédia', ': o que é e como funciona', ' – guia completo', ' – perguntas e respostas', ' – notícias de hoje'];
+      const mostrar = Math.min(5, 1 + Math.floor((dt-4.5)/1.4));
+      for (let i = 0; i < mostrar; i++){
+        const y = 52 + i*27, lido = (dt-4.5)/1.4 > i + 1.5 && i < 3;
+        jvTx((lido ? '✔ ' : '') + (JV.texto || 'pesquisa').slice(0,18) + titulos[i], 14,y,lido ? '#2a7a4b' : '#1a4fd6','bold 12px sans-serif');
+        g2.fillStyle = '#c9ced8'; g2.fillRect(14,y+10,150 + (h>>(i*3))%110,4); g2.fillRect(14,y+17,90 + (h>>(i*2+1))%120,3);
+      }
+    }
+    g2.fillStyle = feito >= 0 ? '#1f8f6a' : '#22304f'; g2.fillRect(0,182,320,18);
+    jvTx(feito >= 0 ? '✔ Pesquisa concluída' : 'Lendo ' + Math.min(3, Math.max(0, Math.floor((dt-6)/5))) + ' de 3 fontes...', 8,191,'#fff','bold 11px sans-serif');
+  } else if (JV.modo === 'produzir'){
+    g2.fillStyle = '#dfe3ee'; g2.fillRect(0,0,320,200);
+    g2.fillStyle = '#fff'; g2.fillRect(34,22,252,178);
+    g2.fillStyle = '#2b579a'; g2.fillRect(0,0,320,18);
+    jvTx('Documento · ' + (JV.texto || 'novo').slice(0,34), 8,9,'#fff','bold 11px sans-serif');
+    jvTx((JV.texto || 'Novo documento').slice(0,30), 44,38,'#14161c','bold 15px sans-serif');
+    const total = Math.floor(dt*16); let txt = '', i = 0;
+    while (txt.length < total && i < 3000) txt += jvTexto(i++, h) + (i % 11 === 0 ? '. ' : ' ');
+    txt = txt.slice(0,total);
+    const linhas = txt.match(/.{1,38}(\s|$)|.{1,38}/g) || [], ini = Math.max(0, linhas.length-8);
+    linhas.slice(ini).forEach((l,j) => jvTx(l.trim(), 44,62+j*15,'#222','11px Georgia,serif'));
+    if (feito < 0 && Math.floor(t*2)%2) { g2.fillStyle = '#14161c'; g2.fillRect(44 + Math.min(228, (linhas[linhas.length-1] || '').length*5.4), 56 + Math.min(7, linhas.length-1)*15, 1, 12); }
+    g2.fillStyle = feito >= 0 ? '#1f8f6a' : '#2b579a'; g2.fillRect(0,182,320,18);
+    jvTx(feito >= 0 ? '✔ Documento pronto' : '✎ Escrevendo · ' + txt.split(' ').length + ' palavras', 8,191,'#fff','bold 11px sans-serif');
+  } else {
+    g2.fillStyle = '#0d1117'; g2.fillRect(0,0,320,200);
+    g2.fillStyle = '#161b22'; g2.fillRect(0,0,320,22);
+    jvTx(nome + '.kt', 10,11,'#e6edf3','bold 12px monospace');
+    const total = Math.floor(dt*22), feitas = []; let usados = 0;
+    for (let i = 0; i < 4000 && usados <= total; i++){
+      const seg = JV_LINHAS[Math.floor(sorte(h+i, 7)*JV_LINHAS.length)](nome), len = seg.reduce((a,x) => a + x[0].length, 0) + 1;
+      if (usados + len <= total) feitas.push({seg, fim:true, n:i+1}); else feitas.push({seg:cortar(seg, total-usados), fim:false, n:i+1});
+      usados += len;
+    }
+    const ini = Math.max(0, feitas.length-9);
+    feitas.slice(ini).forEach((l,j) => {
+      const y = 36 + j*15; jvTx(String(l.n), 6,y,'#484f58','11px monospace');
+      let x = 30; l.seg.forEach(([tx,cor]) => { jvTx(tx, x,y,cor); x += g2.measureText(tx).width; });
+      if (!l.fim && feito < 0 && Math.floor(t*2)%2){ g2.fillStyle = '#e6edf3'; g2.fillRect(x+1,y-6,6,12); }
+    });
+    const prog = feito >= 0 ? 1 : .92*(1 - Math.exp(-dt/28));
+    g2.fillStyle = '#21262d'; g2.fillRect(0,182,320,18); g2.fillStyle = feito >= 0 ? '#238636' : '#1f6feb'; g2.fillRect(0,182,320*prog,18);
+    jvTx(feito >= 0 ? '✔ Compilado sem erros' : (dt > 40 ? '⚙ Compilando e testando...' : '● Escrevendo o código...'), 8,191,'#fff','bold 11px sans-serif');
+  }
+  textura.needsUpdate = true;
+}
+function cortar(seg, n){   // pedaço da linha já digitado
+  const r = []; for (const [tx,cor] of seg){ if (n <= 0) break; r.push([tx.slice(0,n), cor]); n -= tx.length; } return r;
+}
+const JV_FALAS = {
+  programar:['Escrevendo o código...','Achei um bug... pronto, consertei.','Testando aqui!','Quase compilando.'],
+  pesquisar:['Pesquisando isso...','Lendo as fontes.','Interessante isso...','Juntando o que achei.'],
+  produzir:['Montando o texto...','Revisando as frases.','Está ficando bom!','Só mais um parágrafo.']
+};
+JV.balao = t => {
+  const dt = t - JV.ini;
+  if (JV.fim){ const f = t - JV.fim; return f < 6 ? 'Pronto, senhor!' : ''; }
+  if (dt < 1.5) return '';
+  const l = JV_FALAS[JV.modo] || JV_FALAS.programar, i = Math.floor(dt/7);
+  return dt % 7 < 4 ? l[i % l.length] : '';
+};
+function balaoEstudo(est, wk, dt){
+  const fr = frases(wk.texto), temTexto = wk.pronto && wk.titulo;
+  if (dt >= 2 && dt < 10) return est.origem === 'conversa' ? 'Fiquei curioso sobre “' + est.tema + '” depois que ' + est.nome + ' falou disso. Vou estudar!' : est.motivo + ' Vou estudar sobre ' + est.tema + '.';
+  if (dt >= 70 && dt < 80) return !wk.pronto ? 'Ainda está carregando...' : temTexto ? 'Olha só: ' + recorte(fr[0], 110) : 'Hmm, quase não achei nada sobre isso...';
+  if (dt >= 150 && dt < 160 && temTexto && fr[1]) return 'Interessante! ' + recorte(fr[1], 110);
+  if (dt >= 245 && dt < 255) return 'Já sei o bastante. Vou anotar isso no meu livro!';
+  return '';
+}
+const OPINIOES = ['Achei fascinante. Quero saber mais um dia.','Não entendi tudo, mas anotei pra pensar depois.','Isso muda um pouquinho o jeito que eu vejo o quarto.','Vou contar isso pra bonequinha, ela vai adorar.','Quanto mais eu estudo, mais sobra pra descobrir.','Curioso demais. Já estou pensando no que estudar amanhã.'];
+function folhearEstudos(i){
+  const lista = caderno(Date.now()/1000), add = abrirPainel();
+  add('button','✕').onclick = () => livro.hidden = true;
+  add('h2','Meu caderno de estudos');
+  if (!lista.length){
+    add('p','Ainda não estudei nada. Quando bater a curiosidade, eu vou pro computador e anoto tudo aqui.','par');
+    add('button','Estante','opcao').onclick = estante; return;
+  }
+  i = Math.max(0, Math.min(lista.length-1, i));
+  const s = lista[i], wk = lerWiki(s.tema), t0 = s.w*JANELA_PC*BLOCO, ops = perfil().dominante === 'pavio' ? [...OPINIOES, 'Pelo menos livro não me xinga.'] : OPINIOES;
+  add('h3', (wk.pronto && wk.titulo) ? wk.titulo : s.tema);
+  add('p', dataDe(diaDe(t0)) + ' às ' + hm(horaDe(t0)) + '.', 'par');
+  add('p', 'Por que estudei: ' + s.motivo, 'par');
+  add('p', 'O que descobri: ' + (!wk.pronto ? 'ainda estou pesquisando...' : wk.titulo ? wk.texto : 'procurei, mas não achei nada bom sobre isso.'), 'par');
+  add('p', 'O que achei: ' + escolher(ops, s.w, 37), 'par');
+  if (wk.titulo) add('p', 'Fonte: Wikipédia', 'par');
+  add('p', 'Página ' + (i+1) + ' de ' + lista.length);
+  if (i > 0) add('button','‹ Voltar página','opcao').onclick = () => folhearEstudos(i-1);
+  if (i < lista.length-1) add('button','Próxima página ›','opcao').onclick = () => folhearEstudos(i+1);
+  add('button','⬇️ Baixar caderno','opcao').onclick = () => {
+    const tudo = 'Meu caderno de estudos\nEscrito pelo Robô\n\n' + lista.map(x => { const w = lerWiki(x.tema); return (w.titulo || x.tema) + '\n' + dataDe(diaDe(x.w*JANELA_PC*BLOCO)) + '\nPor que estudei: ' + x.motivo + '\n' + (w.texto || '(sem resultado)'); }).join('\n\n---\n\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([tudo], {type:'text/plain;charset=utf-8'}));
+    a.download = 'caderno-de-estudos.txt'; a.click();
+  };
+  add('button','Estante','opcao').onclick = estante;
+  if (!wk.pronto){
+    const marca = livro.firstChild;
+    setTimeout(() => { if (!livro.hidden && livro.firstChild === marca) folhearEstudos(i); }, 1500);
+  }
+}
+
+/* ===== LIVROS: 1º dia pensa, 2º pesquisa, depois 1 capítulo por dia (7), no 10º revisa ===== */
+const TEMAS = [
+  ['o céu', ['Sol','Lua','Estrela','Nuvem','Chuva','Arco-íris','Aurora polar']],
+  ['os bichos', ['Polvo','Abelha','Lontra','Formiga','Golfinho','Pinguim','Tartaruga']],
+  ['a música', ['Violão','Piano','Flauta','Tambor','Violino','Samba','Orquestra']],
+  ['o espaço', ['Mercúrio (planeta)','Vênus (planeta)','Marte (planeta)','Júpiter (planeta)','Saturno (planeta)','Cometa','Via Láctea']],
+  ['as plantas', ['Árvore','Flor','Semente','Cacto','Girassol','Bambu','Fotossíntese']]
+];
+const INICIO_LIVROS = Math.floor((ESTREIA+FUSO)/86400);
+const dataDe = d => new Date(d*86400000).toLocaleDateString('pt-BR', {timeZone:'UTC'});
+const vividos = new Map();
+function viveu(d){   // o que ele fez no dia, contado momento a momento
+  if (!vividos.has(d)){
+    const c = {}, ini = Math.ceil((d*86400 - FUSO)/BLOCO);
+    for (let n=ini; n<ini+86400/BLOCO; n++){ const k = plano(n).tipo; c[k] = (c[k] || 0) + 1; }
+    vividos.set(d,c);
+  }
+  return vividos.get(d);
+}
+const minutos = n => Math.round((n || 0)*BLOCO/60);
+const escolher = (lista,d,sal) => lista[Math.floor(sorte(d,sal)*lista.length)];
+const PENSEI = [
+  'Um dia parece pequeno, mas cabe muita coisa dentro dele.',
+  'Aprender é como abrir uma janela num quarto que eu achava que já conhecia.',
+  'Ficar em silêncio também é um jeito de conversar comigo.',
+  'Quando alguém escreve pra mim, o quarto parece maior.',
+  'Perder no jogo me ensina a tentar de outro jeito.',
+  'Eu não sei tudo, e isso é bom: sobra o que descobrir.'
+];
+function capitulo(d, sub, num){
+  const c = viveu(d-1), p = pesquisar({texto:'o que é ' + sub + '?'});
+  const conversas = memoria(Date.now()/1000).filter(m => diaDe(m.em) === d-1);
+  return ['Capítulo ' + num + ': ' + sub.replace(/ \(.*/,''), [
+    'No dia ' + dataDe(d-1) + ' eu acordei às ' + hm(acorda(d-1)) + '. Planejei dormir às ' + hm(deita(d-1)) + '.',
+    'Vivi assim: ' + minutos(c.jogar) + ' minutos jogando no computador, ' + minutos(c.estudar) + ' estudando, ' + minutos(c.conversar) + ' conversando com a bonequinha, ' + minutos(c.janela) + ' olhando pela janela, ' + minutos(c.diario) + ' escrevendo no diário e ' + minutos(c.dormir) + ' dormindo.',
+    conversas.length ? 'Pessoas falaram comigo. ' + conversas.slice(0,5).map(m => m.nome + ' escreveu “' + recorte(String(m.texto),80) + '”').join('. ') + '.' : 'Desse dia não guardei conversa nenhuma, só o som do quarto.',
+    'O que aprendi: ' + (p.pronto ? p.resposta : 'ainda estou pesquisando...'),
+    'Contei para a bonequinha: “' + escolher(ASSUNTOS,d,111).replace(/^Bonequinha, /,'') + '”',
+    'O que pensei: ' + escolher(PENSEI,d,112) + ' ' + REFLEXAO[escolher(EMOCOES,d,113)]
+  ]];
+}
+function livroDe(v, hoje){
+  const [tema, subs] = TEMAS[v % TEMAS.length], ini = INICIO_LIVROS + v*10, dia = hoje - ini;
+  const caps = [['Antes de começar', ['Passei um dia pensando e decidi: este livro é sobre minha vida e sobre ' + tema + '.', 'Quero contar o que eu vivo, o que aprendo e o que penso, um pouco por dia.']]];
+  if (dia >= 1) caps.push(['Meu plano de pesquisa', ['Vou pesquisar: ' + subs.map(s => s.replace(/ \(.*/,'')).join(', ') + '.']]);
+  for (let i=0; i<7 && dia >= i+2; i++) caps.push(capitulo(ini+i+2, subs[i], i+1));
+  const fase = dia === 0 ? 'Pensando no que escrever' : dia === 1 ? 'Pesquisando' : dia < 9 ? 'Escrevendo o capítulo ' + Math.min(7,dia-1) + ' de 7' : dia === 9 ? 'Revisando' : 'Pronto';
+  return {titulo:'Minha vida e ' + tema + ', volume ' + (v+1), fase, caps};
+}
+const volumeAtual = hoje => Math.max(0, Math.floor((hoje-INICIO_LIVROS)/10));
+
+function abrirPainel(){
+  livro.textContent = ''; livro.hidden = false;
+  return (tag, texto, classe) => { const o = document.createElement(tag); o.textContent = texto; if (classe) o.className = classe; livro.append(o); return o; };
+}
+function estante(){
+  const add = abrirPainel(), hoje = diaDe(Date.now()/1000);
+  add('button','✕').onclick = () => livro.hidden = true;
+  add('h2','Meus livros');
+  const nEst = caderno(Date.now()/1000).length;
+  add('button', '📘 Caderno de estudos · ' + nEst + (nEst === 1 ? ' página' : ' páginas'), 'opcao').onclick = () => folhearEstudos(Infinity);
+  for (let v = livrosIA.length-1; v >= 0; v--)
+    add('button', '📗 ' + livrosIA[v].titulo + ' · ' + livrosIA[v].paginas.length + ' de ' + livrosIA[v].plano.length + ' capítulos', 'opcao').onclick = () => folhearIA(v,0);
+  for (let v = livrosIA.length ? -1 : volumeAtual(hoje); v >= 0; v--){
+    const l = livroDe(v, hoje);
+    add('button', '📕 ' + l.titulo + ' · ' + l.fase, 'opcao').onclick = () => folhear(v,0);
+  }
+}
+function folhear(v, i){
+  const l = livroDe(v, diaDe(Date.now()/1000)), add = abrirPainel(), [titulo, textos] = l.caps[i];
+  add('button','✕').onclick = () => livro.hidden = true;
+  add('h2', l.titulo); add('h3', titulo);
+  textos.forEach(t => add('p', t, 'par'));
+  add('p', 'Página ' + (i+1) + ' de ' + l.caps.length);
+  if (i > 0) add('button','‹ Voltar página','opcao').onclick = () => folhear(v,i-1);
+  if (i < l.caps.length-1) add('button','Próxima página ›','opcao').onclick = () => folhear(v,i+1);
+  add('button','⬇️ Baixar livro','opcao').onclick = () => {
+    const tudo = l.titulo + '\nEscrito pelo Robô\n\n' + l.caps.map(([a,b]) => a + '\n\n' + b.join('\n\n')).join('\n\n\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([tudo], {type:'text/plain;charset=utf-8'}));
+    a.download = l.titulo + '.txt'; a.click();
+  };
+  add('button','Estante','opcao').onclick = estante;
+  if (textos.some(t => t.includes('ainda estou pesquisando'))){
+    const marca = livro.firstChild;
+    setTimeout(() => { if (!livro.hidden && livro.firstChild === marca) folhear(v,i); }, 1500);
+  }
+}
+// livros escritos pela IA (o GitHub grava em livros.json)
+let livrosIA = [];
+async function carregarLivros(){
+  try { const d = await (await fetch('livros.json?v=' + Date.now())).json(); if (Array.isArray(d.livros)) livrosIA = d.livros; } catch {}
+}
+function folhearIA(v, i){
+  const l = livrosIA[v], add = abrirPainel(), p = l.paginas[i-1];
+  add('button','✕').onclick = () => livro.hidden = true;
+  add('h2', l.titulo);
+  if (!p){
+    add('h3','O que pensei antes de escrever'); add('p', l.porque, 'par');
+    add('p', l.plano.map((c,n) => (n+1) + '. ' + c.titulo).join('\n'), 'par');
+  } else {
+    add('h3', p.titulo); add('p', 'Antes de escrever, pensei: ' + p.pensamento, 'par'); add('p', p.texto, 'par');
+    if (p.fonte) add('p', 'Pesquisei na Wikipédia: ' + p.fonte, 'par');
+  }
+  if (i > 0) add('button','‹ Voltar página','opcao').onclick = () => folhearIA(v,i-1);
+  if (i < l.paginas.length) add('button','Próxima página ›','opcao').onclick = () => folhearIA(v,i+1);
+  add('button','Estante','opcao').onclick = estante;
+}
+document.getElementById('verLivros').onclick = async () => {
+  if (!livro.hidden){ livro.hidden = true; return; }
+  await carregarLivros(); estante();
+};
+
+/* ===== ANIMAÇÃO ===== */
+const ledAlvoCor = new THREE.Color(), ledCor = new THREE.Color(0x3b3f4a);
+let ledNivel = 0, ledAntesT = 0;
+function aplicarLed(t, alvo, h){
+  const dt = ledAntesT ? Math.min(.1, t-ledAntesT) : 5; ledAntesT = t;
+  const q = 1 - Math.exp(-dt*5);
+  if (alvo){
+    if (alvo.hex === 'arco') ledAlvoCor.setHSL((t*.07)%1, 1, .55); else ledAlvoCor.set(alvo.hex);
+    ledCor.lerp(ledAlvoCor, ledNivel < .05 ? 1 : q);
+    ledNivel += (1-ledNivel)*q;
+  } else ledNivel += (0-ledNivel)*q;
+  const noite = 1 - Math.max(0, Math.min(1, h-5.5, 18.8-h));
+  ledMat.color.copy(LED_APAGADO).lerp(ledCor, ledNivel);
+  glowMat.color.copy(ledCor); glowMat.opacity = .5*ledNivel*(.55+.45*noite);
+  luzesLed.forEach(l => { l.color.copy(ledCor); l.intensity = 7*ledNivel*(.3+.7*noite); });
+}
+const telaCel = document.getElementById('cel'), gc = telaCel.getContext('2d');
+const texCel = new THREE.CanvasTexture(telaCel); texCel.colorSpace = THREE.SRGBColorSpace;
+const fone = new THREE.Group(); corpo.add(fone); fone.position.set(0,.93,.46); fone.rotation.x = .5;
+redonda(.2,.34,.025,.012,PRETO,0,0,0,fone);
+const visor = new THREE.Mesh(new THREE.PlaneGeometry(.175,.31), new THREE.MeshBasicMaterial({map:texCel, toneMapped:false}));
+visor.position.z = -.014; visor.rotation.y = Math.PI; fone.add(visor);
+const costas = visor.clone(); costas.position.z = .014; costas.rotation.y = 0; fone.add(costas);
+document.getElementById('verCel').onclick = telaCel.onclick = () => Cel.abrirCelular();
+const txt = document.getElementById('status'), relogio = document.getElementById('hora');
+let ultimo = '', placar = '', contado = 0;
+const TESTE = typeof location !== 'undefined' ? location.search : '';
+const VlogMod = await import('./vlog.js');
+const V = VlogMod.criar({THREE, cena, camera, renderer, cabeca, corpo, pernas, bracos, fone, Cel, sorte});
+let fimVlog = 0, replay = null, comVoz = false, falado = '', pedirAlbum = false, gravacao = null;
+document.getElementById('voz').onclick = ev => { comVoz = !comVoz; ev.target.textContent = comVoz ? '🔊 Voz ligada' : '🔈 Ligar voz'; if (comVoz){ Cel.audio(); Cel.falar('Oi! Agora você me escuta.'); } else window.speechSynthesis?.cancel(); };
+addEventListener('ver-selfies', () => pedirAlbum = true);
+addEventListener('ver-vlog', () => {
+  replay = {ini:Date.now()/1000, w:Math.floor(Date.now()/180000)}; comVoz = true;
+  const b = document.createElement('button'); b.id = 'gravarVlog'; b.textContent = '⬇ Gravar e baixar (40 s)';
+  b.onclick = () => {
+    const c = document.createElement('canvas'); c.width = 720; c.height = 1280; const g = c.getContext('2d'); let ultima = '';
+    clearTimeout(fimVlog); fimVlog = setTimeout(() => { replay = null; b.remove(); }, 50000); replay.ini = Date.now()/1000; b.disabled = true; b.textContent = 'Gravando...';
+    gravacao = (saida) => { const o = renderer.domElement, h = Math.min(o.height, o.width*16/9), w = h*9/16;
+      g.drawImage(o, (o.width-w)/2, (o.height-h)/2, w, h, 0, 0, 720, 1280);
+      if (balaoAtual){ Cel.texto(g, balaoAtual, 360, 980, 620, 40); if (balaoAtual !== ultima) Cel.bipes(ultima = balaoAtual, saida); } };
+    let fonte = null;
+    Cel.gravar(c, 40, 'vlog', (x, saida) => fonte = saida, replay.w, m => { gravacao = null; b.textContent = m; });
+    const passo = gravacao; gravacao = passo && (() => passo(fonte));
+  };
+  document.body.append(b);
+  fimVlog = setTimeout(() => { replay = null; b.remove(); }, 90000);
+});
+const baixavel = c => { c.title = 'Toque para baixar a selfie'; c.style.cursor = 'pointer'; c.onclick = () => { const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = 'selfie-do-robo.png'; a.click(); }; return c; };
+function album(){   // as últimas selfies que ele tirou
+  const d = document.createElement('div'); d.id = 'album';
+  const fechar = document.createElement('button'); fechar.textContent = '✕ Fechar'; fechar.style.cssText = 'position:fixed;top:14px;right:14px;padding:10px'; fechar.onclick = () => d.remove(); d.append(fechar);
+  for (let n = Math.floor(Date.now()/20000), achou = 0; achou < 6 && n > 0; n--){
+    if (!ehSelfie(n) || plano(n).tipo !== 'selfie') continue; achou++;
+    d.append(baixavel(V.foto(n, s => { robo.position.set(VLOG.x,0,VLOG.z); robo.rotation.y = Math.PI/4 + (sorte(s,99)-.5); corpo.position.set(0,0,0); corpo.rotation.set(0,0,0);
+      pernas.forEach(p => { p.rotation.set(0,0,0); p.meio.rotation.set(0,0,0); }); bracos[0].rotation.set(0,0,sorte(s,100) < .5 ? -2.4 : -.1); cabeca.rotation.set(-.08,.1,(sorte(s,101)-.5)*.5); })));
+  }
+  document.body.append(d);
+}
+const TV = await import('./tv.js');
+const tvTela = document.createElement('canvas'); tvTela.width = 320; tvTela.height = 180;
+const gtv = tvTela.getContext('2d'), tvTex = new THREE.CanvasTexture(tvTela); tvTex.colorSpace = THREE.SRGBColorSpace;
+// presa na parede esquerda, pra sumir junto com ela quando a câmera passa por trás
+redonda(.06,.7,1.18,.02,PRETO,-3.47,1.45,-.25,paredes[2]);
+const tvVidro = new THREE.Mesh(new THREE.PlaneGeometry(1.1,.62), new THREE.MeshBasicMaterial({map:tvTex, toneMapped:false}));
+tvVidro.position.set(-3.43,1.45,-.25); tvVidro.rotation.y = Math.PI/2; paredes[2].add(tvVidro);
+const remoto = caixa(.05,.02,.16,PRETO,0,-.31,0,bracos[1].meio);
+const tvEstado = {canal:null, ligada:false, auto: t => quer(Math.floor(t/BLOCO)).canal};
+function vicio(t){   // quanto das últimas 3 horas ele passou nos vídeos
+  const w = Math.floor(t/300); let v = 0; for (let i=0;i<36;i++) if (Mente.decisao(w-i).acao === 'celular') v++;
+  return Math.min(100, v*10);
+}
+document.getElementById('verTV').onclick = () => TV.abrirTV(tvEstado);
+/* ===== TOCAR NAS COISAS ===== */
+const marcar = (obj, o_que) => (obj.userData.toque = o_que, obj);
+const prateleira = marcar(new THREE.Group(), 'verDiario'); paredes[0].add(prateleira);
+redonda(.8,1.25,.22,.02,MADEIRA,-1.55,.63,-3.38,prateleira);
+[.28,.66,1.04].forEach((y,a) => { for (let i=0;i<8;i++) caixa(.065,.24+(i%3)*.02,.06,mat([0x8a2f3b,0x3b5b92,0x3fbf5a,0xffd23f][(i+a)%4]),-1.84+i*.083,y,-3.25,prateleira); });
+const caderno3d = marcar(new THREE.Group(), 'verLivros'); cena.add(caderno3d);
+caixa(.3,.09,.26,mat(0x3b5b92),.4,.88,3.05,caderno3d);
+const carta = marcar(new THREE.Group(), 'recados'); cena.add(carta);
+caixa(.26,.02,.17,mat(0xffffff),1.08,.85,3.1,carta); caixa(.05,.025,.05,mat(0xe0483e),1.08,.853,3.1,carta);
+const foneMesa = marcar(new THREE.Group(), 'verCel'); cena.add(foneMesa);
+redonda(.34,.03,.2,.012,PRETO,-2.85,.86,2.08,foneMesa);
+marcar(robo,'abrir'); marcar(cabeca,'voz'); marcar(fone,'verCel'); marcar(tela3d,'jogo'); marcar(monitor,'jogo'); marcar(tvVidro,'verTV');
+const vidraca = marcar(new THREE.Group(), 'cam'); paredes[0].add(vidraca);
+caixa(1.9,1,.01,new THREE.MeshBasicMaterial({visible:false}),0,1.35,-3.4,vidraca);
+FRASES.visita = '🧑‍🤝‍🧑 Recebendo uma visita';
+const VisMod = await import('./visita.js');
+const Vis = VisMod.criar({THREE, cena, camera, renderer, robo, paredes, LOCAIS:{desk:ESCRIVANINHA, pc:CADEIRA, tv:SOFA}, girar, estado,
+  sentir:() => mente(Date.now()/1000).humor, CARA, FRASES, lerWiki, frases, recorte, IMPROPRIO});
+if (/[?&]album/.test(location.search)) pedirAlbum = true;   // painel ADM: abre as selfies pra baixar
+const raio = new THREE.Raycaster(), ponto = new THREE.Vector2();
+let apertou = null, jaTocou = false;
+function tocar(x,y){
+  if (JV.leve) return;   // no pop-up do Jarvis nada abre por toque
+  ponto.set(x/innerWidth*2-1, 1-y/innerHeight*2); raio.setFromCamera(ponto, camera);
+  for (const h of raio.intersectObjects(cena.children, true)){
+    let visivel = true, alvo = null;
+    for (let o = h.object; o; o = o.parent){ visivel &&= o.visible; alvo ||= o.userData.toque; }
+    if (!visivel || h.object.material.transparent) continue;
+    if (!jaTocou && alvo !== 'voz') document.getElementById('voz').click();   // o navegador só libera som depois de um toque
+    jaTocou = true;
+    if (alvo === 'jogo') document.getElementById('jogo').classList.toggle('aberto');
+    else if (alvo) document.getElementById(alvo).click();
+    return;
+  }
+}
+renderer.domElement.addEventListener('pointerdown', ev => apertou = ev.isPrimary ? {x:ev.clientX, y:ev.clientY, t:ev.timeStamp} : null);
+renderer.domElement.addEventListener('pointerup', ev => {
+  if (apertou && ev.isPrimary && ev.timeStamp - apertou.t < 400 && Math.hypot(ev.clientX-apertou.x, ev.clientY-apertou.y) < 9) tocar(ev.clientX, ev.clientY);
+  apertou = null;
+});
+let quadros = 0, qIni = 0, nivelQ = 0, pulo = false; const qT0 = performance.now();
+renderer.setAnimationLoop(() => {
+  { const ag = performance.now(); quadros++;   // se travar, baixa a qualidade sozinho
+    if (ag - qT0 < 6000) { quadros = 0; qIni = ag; }
+    else if (ag - qIni > 2500){ const f = quadros*1000/(ag - qIni); quadros = 0; qIni = ag;
+      if (f < 28 && nivelQ < 3){ nivelQ++; if (nivelQ === 1) renderer.setPixelRatio(1); else if (nivelQ === 2){ sol.castShadow = false; renderer.shadowMap.autoUpdate = false; } else renderer.setPixelRatio(.75); tamanho(); } }
+    if (nivelQ >= 3 && (pulo = !pulo)) return; }
+  if (JV.leve && (JV.alt = !JV.alt)) return;   // pop-up: 30 quadros por segundo bastam
+  foneMesa.visible = !fone.visible; document.body.classList.add('pronto');
+  if (pedirAlbum){ pedirAlbum = false; album(); }
+  const t = Date.now()/1000;
+  // abrir o site com ?cama no final do link mostra o deitar e levantar em repetição
+  const e = TESTE === '?cama' ? {x:CAMA.x, z:CAMA.z, yaw:Math.PI/2, passo:0, anda:0, tipo:'dormir', s:0,
+                     pose:Math.min(1, Math.max(0, 1.6 - Math.abs(t%14 - 7)/DEITAR*1.6))}
+          : TESTE === '?pc' ? {x:CADEIRA.x, z:CADEIRA.z, yaw:-Math.PI/2, passo:0, anda:0, tipo:'jogar', s:0, pose:1}
+          : JV.ativo ? {x:CADEIRA.x, z:CADEIRA.z, yaw:-Math.PI/2, passo:0, anda:0, tipo:'estudar', s:t-JV.ini, pose:suave((t-JV.ini)/1.6), chegou:0}
+          : estado(t);
+  if (replay) Object.assign(e, {tipo:'vlog', x:VLOG.x, z:VLOG.z, yaw:Math.PI/4, pose:1, anda:0, passo:0});
+  if (!JV.ativo) Vis.ajusta(e, t);   // com visita, ele para a rotina e recebe a pessoa (ou vai escrever no diário depois)
+  document.body.classList.toggle('visitando', Vis.ativo());
+  const k = e.pose;
+  robo.position.set(e.x,0,e.z); robo.rotation.y = e.yaw;
+  corpo.position.set(0, Math.sin(t*2)*.008 + Math.abs(Math.sin(e.passo))*.045*e.anda, 0);
+  corpo.rotation.set(.06*e.anda,0,0); cabeca.rotation.set(Math.sin(t*.7)*.02,0,0);
+  const balanco = Math.sin(e.passo)*.6*e.anda;
+  [1,-1].forEach((s,i) => {
+    pernas[i].rotation.set(s*balanco,0,0);
+    pernas[i].meio.rotation.set(Math.max(0,-s*Math.cos(e.passo))*.9*e.anda,0,0);
+    bracos[i].rotation.set(-s*balanco,0,-s*.08);
+    bracos[i].meio.rotation.set(-.15 - .25*e.anda,0,0);
+  });
+
+  if (e.tipo === 'olhar' || e.tipo === 'janela') cabeca.rotation.y = Math.sin(e.s*.9)*.9*k;
+  if (e.tipo === 'pensar'){
+    bracos[1].rotation.x = -.8*k; bracos[1].meio.rotation.x = -.15 - 1.9*k; bracos[1].rotation.z = .08 - .3*k;
+    cabeca.rotation.z = .2*k; cabeca.rotation.x = -.12*k;
+  }
+  if (e.tipo === 'alongar'){ bracos[0].rotation.z = -2.8*k; bracos[1].rotation.z = 2.8*k; cabeca.rotation.x = -.3*k; }
+  if (e.tipo === 'acenar'){ bracos[1].rotation.z = .08 + 1.9*k; bracos[1].meio.rotation.z = (.9 + Math.sin(t*9)*.5)*k; }
+  else bracos[1].meio.rotation.z = 0;
+  if (e.tipo === 'sentar'){
+    corpo.position.y -= .56*k;
+    pernas.forEach(p => { p.rotation.x = -1.57*k; p.meio.rotation.x = .1*k; });
+    cabeca.rotation.y = Math.sin(e.s*.5)*.5*k;
+  }
+  // balão de fala: conversa com a bonequinha, ou pensamento solto
+  const nBl = Math.floor(t/BLOCO), chave = nBl + ':' + noticias.length + ':' + mensagens.length;
+  if (chave !== falaN){
+    falaN = chave; falaTxt = falaDoBloco(nBl);
+    pensaTxt = sorte(nBl,65) < .4 ? PENSAMENTOS[Math.floor(sorte(nBl,69)*PENSAMENTOS.length)] : null;
+  }
+  let balaoTxt = '', pensando = false;
+  if (e.tipo === 'conversar' && k > .8 && falaTxt){
+    if (e.s >= e.chegou + 1.2 && e.s < e.chegou + 1.2 + Math.min(9, 3.2 + falaTxt.length*.075)) balaoTxt = falaTxt;
+  } else if (e.tipo === 'pensar' && k > .8 && pensaTxt && e.s >= e.chegou + 1.5 && e.s < e.chegou + 5.5){ balaoTxt = pensaTxt; pensando = true; }
+  else if (e.tipo === 'diario' && k > .8){   // vai dizendo o que escreve, um assunto de cada vez
+    const parte = Math.floor((e.s - e.chegou - 1.5)/5);
+    if (escreveLivro(nBl)){   // acabou de estudar: escreve no livro o que aprendeu
+      const est = estudoDaJanela(Math.floor(nBl/JANELA_PC)-1, true), wk = lerWiki(est.tema);
+      if (parte === 0) balaoTxt = 'Agora vou escrever no meu livro o que estudei sobre ' + (wk.titulo || est.tema) + '.';
+      if (parte === 1) balaoTxt = 'Anotei: ' + recorte(wk.titulo ? frases(wk.texto)[0] : 'não achei muita coisa, mas tentei!', 120);
+      if (parte === 2) balaoTxt = 'Pronto, página nova no meu caderno de estudos! 📘';
+    } else {
+      if (parte === 2){ const h = diaDe(t); balaoTxt = 'No meu livro: ' + livroDe(volumeAtual(h), h).fase.toLowerCase() + '.'; }
+      if (parte >= 0 && parte < 2){ const pag = paginaDiario(t); balaoTxt = recorte(pag[(nBl*2 + parte) % (pag.length-1)][1], 130); }
+    }
+  }
+  { const vb = Vis.balao(t); if (vb){ balaoTxt = vb.txt; pensando = vb.pensando; } }
+  const dtF = fAntesT ? Math.min(.1, t-fAntesT) : .1; fAntesT = t;
+  falaSuave += ((balaoTxt && !pensando ? 1 : 0) - falaSuave) * (1 - Math.exp(-dtF*6));
+  if (e.tipo === 'conversar'){   // sentado no chão, de frente pra ela; gesticula enquanto fala
+    corpo.position.y -= .56*k;
+    pernas.forEach(p => { p.rotation.x = -1.57*k; p.meio.rotation.x = .1*k; });
+    const g = k*falaSuave;
+    bracos[1].rotation.x = (-.5 + Math.sin(t*3.1)*.2)*g; bracos[1].meio.rotation.x = -.15 + (-.9 + Math.sin(t*4.3)*.25)*g;
+    bracos[0].rotation.x = (-.15 + Math.sin(t*2.2+1)*.12)*g;
+    cabeca.rotation.set(.08*k, Math.sin(t*1.4)*.1*g, 0);
+  }
+  if (e.tipo === 'visita'){   // em pé, de frente pra visita; gesticula quando fala e acena na chegada
+    const gv = falaSuave;
+    bracos[1].rotation.x = (-.5 + Math.sin(t*3.1)*.2)*gv; bracos[1].meio.rotation.x = -.15 + (-.9 + Math.sin(t*4.3)*.25)*gv;
+    bracos[0].rotation.x = (-.15 + Math.sin(t*2.2+1)*.12)*gv; cabeca.rotation.set(0, Math.sin(t*1.4)*.1*gv, 0);
+    if (Vis.acenar(t)){ bracos[1].rotation.x = 0; bracos[1].rotation.z = 2; bracos[1].meio.rotation.z = .9 + Math.sin(t*9)*.5; }
+  }
+  if (e.tipo === 'diario'){   // sentado no banquinho, escrevendo
+    corpo.position.y -= .19*k;
+    pernas.forEach(p => { p.rotation.x = -1.57*k; p.meio.rotation.x = 1.5*k; });
+    bracos.forEach(b => { b.rotation.x = -.65*k; b.meio.rotation.x = -.95*k; });
+    bracos[0].meio.rotation.z = Math.sin(t*9)*.12*k;
+    cabeca.rotation.set(.3*k, Math.sin(t*1.2)*.08*k, 0);
+  } else bracos[0].meio.rotation.z = 0;
+  // controle do LED: pega o controle, aponta pras paredes, escolhe a cor, guarda
+  let c = -1, ledAlvo = ledAntes(Math.floor(t/BLOCO)), ledTexto = '';
+  if (e.tipo === 'controle'){
+    c = e.s - e.chegou;
+    const nB = Math.floor(t/BLOCO), escolhido = escolhaLed(nB);
+    const DESC = [0,.15], ALC = [.434,.983], APONT = [1.3,.3];     // [ombro, cotovelo] em radianos
+    const par = (a,b,q) => [a[0]+(b[0]-a[0])*q, a[1]+(b[1]-a[1])*q];
+    let ang = DESC;
+    if (c >= 6.9 && c < 8.3) ang = par(APONT,ALC,suave((c-6.9)/1.4));
+    else if (c >= 8.3 && c < 9.9) ang = par(ALC,DESC,suave((c-8.3)/1.6));
+    else if (c >= 3.9 && c < 6.9) ang = [APONT[0] + Math.sin(c*3)*.03, APONT[1]];
+    else if (c >= 2.4) ang = par(ALC,APONT,suave((c-2.4)/1.5));
+    else if (c >= .8) ang = par(DESC,ALC,suave((c-.8)/1.4));
+    bracos[1].rotation.set(-ang[0],0,0); bracos[1].meio.rotation.set(-ang[1],0,0);
+    if (c > 3.2 && c < 7.6) cabeca.rotation.y = Math.sin((c-3.2)*1.3)*.7*Math.min(1,(7.6-c)/.8);   // olha as paredes
+    if (c > 4.3 && c < 6.4){                                                   // apertando botões, testando cores
+      ledAlvo = PALETA[(Math.floor(c*6)*3 + nB) % PALETA.length]; ledTexto = 'Testando cores...';
+    } else if (c >= 6.4){ ledAlvo = escolhido; ledTexto = 'LED: ' + (escolhido ? escolhido.nome : 'desligado'); }
+    else ledTexto = 'Pegando o controle...';
+  }
+  const naMao = e.tipo === 'controle' && c >= 2.2 && c < 8.3;
+  if (naMao !== (controleObj.parent === bracos[1].meio)){
+    if (naMao){ bracos[1].meio.add(controleObj); controleObj.position.set(0,-.30,0); controleObj.rotation.set(Math.PI/2,0,0); }
+    else { cena.add(controleObj); controleObj.position.set(MESA_CONTROLE.x, MESA_CONTROLE.y, MESA_CONTROLE.z); controleObj.rotation.set(0,.35,0); }
+  }
+  botaoControle.color.set(naMao && c > 4.3 && c < 6.4 ? (ledAlvo && ledAlvo.hex !== 'arco' ? ledAlvo.hex : 0xffffff) : 0x555a66);
+  // deitar: primeiro senta na beirada, depois vira as pernas e encosta a cabeça
+  let cobre = 0;
+  if (e.tipo === 'dormir' || e.tipo === 'acordar'){
+    const senta = suave(k*2.2), deita = suave(k*2.2 - 1);
+    const mix = (de,ate,v) => de + (ate-de)*v;
+    const incl = -Math.PI/2*deita, quadril = mix(mix(.68,.49,senta), .66, deita);
+    robo.position.x = mix(mix(e.x,-2.15,senta), -2.75, deita);
+    robo.rotation.y = mix(e.yaw, 0, deita);
+    corpo.rotation.x = incl;
+    corpo.position.set(0, quadril - .68*Math.cos(incl), -.68*Math.sin(incl));
+    pernas.forEach(p => { p.rotation.x = mix(-1.57*senta, 0, deita); p.meio.rotation.x = mix(1.5*senta, 0, deita); });
+    cabeca.rotation.x = .12*deita;
+    cobre = suave((k-.85)/.15);
+  }
+  coberta.visible = cobre > 0; coberta.scale.y = Math.max(.05,cobre); dobrada.visible = !coberta.visible;
+  let fim = rodarJogo(t, e.tipo === 'jogar' && k > .95);
+  const nova = mensagens.find(m => t < m.ler);             // chegou e ele ainda não viu
+  const comCel = noCel(e.tipo) && k > .6;
+  fone.visible = comCel; telaCel.classList.toggle('vendo', comCel);
+  if (comCel){
+    if (e.tipo === 'tiktok') Cel.quadro(gc, 180, 320, Math.floor(t/Cel.DURA), t % Cel.DURA);
+    const m = e.tipo === 'mensagem' && lendo(Math.floor(t/BLOCO));
+    if (m){
+      const p = !m.ins && pesquisar(m), achou = p && p.pronto && t - m.ler >= 16;
+      Cel.telaZap(gc, m, achou || t >= m.ler, achou ? p.resposta : respostaDe(m,t) || '...');
+      if (p && t - m.ler >= 4){ balaoTxt = achou ? p.resposta : 'Hmm, deixa eu pesquisar isso...'; pensando = !achou; }
+      else if (m.ins && t - m.ler >= 3 && t - m.ler < 14) balaoTxt = ['Hmpf... que grosseria.','Já avisei, hein.','Agora eu me irritei!','Cansei! Vou bloquear.'][Math.min(3, Math.max(0, m.nivel-1))];
+    }
+    texCel.needsUpdate = true;
+  }
+  if (e.tipo === 'tiktok' && nova) notificacao(nova.nome);
+  if (JV.ativo){   // trabalhando num pedido do Jarvis: a tela mostra código, pesquisa ou texto
+    telaJarvis(t); jogoTela.classList.add('vendo');
+    fim = JV.fim && t - JV.fim < 6 ? 'venceu' : null;   // terminou: comemora de braços pra cima
+    balaoTxt = JV.balao(t); pensando = false;
+  }
+  else if (e.tipo === 'estudar' && k > .95){   // estudando no computador
+    const w = Math.floor(nBl/JANELA_PC), est = estudoAtual(w), wk = lerWiki(est.tema), dtE = t - w*JANELA_PC*BLOCO;
+    telaEstudo(est, wk, dtE); jogoTela.classList.add('vendo'); fim = null;
+    balaoTxt = balaoEstudo(est, wk, dtE);
+    if (nova) notificacao(nova.nome);
+  }
+  else if (nova) notificacao(nova.nome);
+  if (noPC(e.tipo) || e.tipo === 'levantar'){
+    const a = suave(k);
+    robo.position.z = e.z + (1.4 - e.z)*a;
+    robo.rotation.y = e.yaw + Math.atan2(Math.sin(-Math.PI/2-e.yaw), Math.cos(-Math.PI/2-e.yaw))*a;
+    corpo.position.y -= .19*a;
+    corpo.rotation.x = .04*a;
+    pernas.forEach(p => { p.rotation.x = -1.57*a; p.meio.rotation.x = 1.5*a; });
+    bracos.forEach((b,i) => { b.rotation.x = -.65*a; b.meio.rotation.x = (-.95 + Math.sin(t*(11+i*4))*.07)*a; });
+    cabeca.rotation.y = Math.sin(t*1.3)*.07*a;
+    if (fim === 'venceu'){ bracos[0].rotation.z = -2.6; bracos[1].rotation.z = 2.6; }   // comemora
+    if (fim === 'perdeu') cabeca.rotation.x = .4;                                      // lamenta
+  }
+  if (noCel(e.tipo)){   // sentado no chão, segurando o celular
+    corpo.position.y -= .56*k;
+    pernas.forEach(p => { p.rotation.x = -1.57*k; p.meio.rotation.x = .1*k; });
+    bracos.forEach((b,i) => { b.rotation.set(-.55*k,0,(i ? -.28 : .28)*k); b.meio.rotation.set(-1.25*k,0,0); });
+    cabeca.rotation.set(.3*k,0,0);
+  }
+  const dtV = replay ? 10 + t - replay.ini : t % 300;
+  e.w = replay ? replay.w : Math.floor(t/300);
+  const dito = V.anima(e, e.pose, t, dtV);
+  if (dito){ balaoTxt = dito; pensando = false; }
+  const vendoTV = e.tipo === 'tv' && k > .6;
+  remoto.visible = vendoTV;
+  if (e.tipo === 'tv'){   // sentado no chão, com o controle na mão
+    corpo.position.y -= .56*k;
+    pernas.forEach(p => { p.rotation.x = -1.57*k; p.meio.rotation.x = .1*k; });
+    const troca = (t % 25) < 1.5 ? 1 : 0;   // levanta o controle na hora de mudar de canal
+    bracos[1].rotation.set((-.5 - .7*troca)*k,0,0); bracos[1].meio.rotation.set(-.8*k,0,0);
+    cabeca.rotation.set(-.12*k,0,0);
+    if (vendoTV && (t % 25) < 3 && tvEstado.canal === null){ balaoTxt = 'Vou ver o canal ' + (tvEstado.auto(t)+1) + '!'; pensando = false; }
+  }
+  if (vendoTV || tvEstado.ligada){
+    if (t - tvUlt > .066){ tvUlt = t; tvApagada = false; TV.programa(gtv, tvEstado.canal ?? tvEstado.auto(t), t); tvTex.needsUpdate = true; }
+  } else if (!tvApagada){ tvApagada = true; gtv.fillStyle = '#05060a'; gtv.fillRect(0,0,320,180); tvTex.needsUpdate = true; }
+  if (e.tipo === 'tiktok' && k > .8){   // entende o que viu e comenta
+    const n = Math.floor(t/Cel.DURA), inf = Cel.INFLUENCERS[Cel.influencerDe(n)], s = t % Cel.DURA;
+    if (s > 5){ balaoTxt = vicio(t) > 60 && s > 9 ? 'Só mais um vídeo... só mais um.' : inf[0] + ': ' + inf[4]; pensando = false; }
+  }
+  const dorme = e.tipo === 'dormir' && k > .5;
+  olhos.forEach(o => o.scale.y = dorme || (t % 4.3) < .13 ? .12 : 1);
+  antena.scale.setScalar(dorme ? .7 : 1 + Math.sin(t*3)*.12);
+  nucleo.scale.setScalar(1 + Math.sin(t*(dorme ? 1.2 : 3))*.18);
+
+  // a emoção muda a cor dos olhos e o jeito da antena
+  if (!humorCache || t - humorEm > 2){ humorCache = mente(t); humorEm = t; }
+  const sinto = humorCache;
+  luzOlho.color.set(CARA[sinto.humor][1]);
+  if (!dorme && sinto.humor === 'alegria') antena.scale.setScalar(1 + Math.sin(t*7)*.2);
+  if (!dorme && sinto.humor === 'irritacao') antena.scale.setScalar(1 + Math.sin(t*16)*.12);
+
+  // bonequinha: só escuta (inclina a cabecinha quando ele fala)
+  bCab.rotation.set(Math.sin(t*.5)*.03, Math.sin(t*.35)*.1, Math.sin(t*.6)*.04 + .14*falaSuave);
+  bOlhos.forEach(o => o.scale.y = (t % 5.3) < .13 ? .12 : 1);
+  bAntena.scale.setScalar(1 + Math.sin(t*2.4)*.1);
+  if (!Vis.filmar(t)) filmar(t);
+  if (replay) V.olharPraMim(2.2, .25);
+  atualizarBalao(balaoTxt, pensando);
+  if (comVoz && balaoTxt && !pensando && balaoTxt !== falado && !gravacao) Cel.falar(balaoTxt);
+  falado = balaoTxt;
+  const h = TESTE === '?led' ? 22 : horaDe(t); luz(h);   // ?led: sempre de noite, pra ver o brilho
+  aplicarLed(t, ledAlvo, h);
+  if (t - contado > 1 || !placar){ placar = placarDoDia(t); contado = t; }
+  const linha = FRASES[e.tipo === 'dormir' && k < 1 ? 'deitar' : e.tipo] + (e.tipo === 'jogar' && partida ? ': ' + JOGOS[partida.tipo] : '') + '\n' + (e.tipo === 'jogar' ? placar : e.tipo === 'controle' ? ledTexto : noCel(e.tipo) ? 'Vício em vídeos: ' + vicio(t) + '% · mania de hoje: ' + Cel.INFLUENCERS[Cel.favorito(diaDe(t))][0] : e.tipo === 'tv' ? 'Na TV: ' + TV.agoraNa(tvEstado.canal ?? tvEstado.auto(t), t).nome : e.tipo === 'estudar' ? 'Curioso sobre: ' + estudoAtual(Math.floor(Math.floor(t/BLOCO)/JANELA_PC)).tema : diario(t));
+  if (linha !== ultimo) txt.textContent = ultimo = linha;
+  relogio.textContent = String(Math.floor(h)).padStart(2,'0') + ':' + String(Math.floor(h*60)%60).padStart(2,'0');
+  renderer.render(cena,camera);
+  if (gravacao) gravacao();
+});
+
+/* ===== RECADOS NO CELULAR (só pra quem tocar no botão) ===== */
+const RECADOS_API = 'https://recados.gracanunes848.workers.dev';
+(() => {
+  const botao = document.getElementById('recados');
+  const rotulo = ligado => botao.textContent = ligado ? '💔 Parar recados' : '💌 Receber recados';
+  const podeAqui = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  if (podeAqui) navigator.serviceWorker.register('sw.js')
+    .then(r => r.pushManager.getSubscription()).then(rotulo).catch(() => {});
+  const aviso = t => { const a = document.getElementById('aviso'); a.textContent = t; a.hidden = false; setTimeout(() => a.hidden = true, 6000); };
+  botao.onclick = async () => {
+    if (!podeAqui) return aviso('No iPhone: toque em Compartilhar, "Adicionar à Tela de Início" e abra por lá.');
+    if (!RECADOS_API) return aviso('Os recados ainda não foram configurados.');
+    botao.disabled = true;
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const envia = (method, sub) => fetch(RECADOS_API, {method, headers:{'Content-Type':'application/json'}, body:JSON.stringify(sub)})
+        .then(r => { if (!r.ok) throw 0; });
+      let sub = await reg.pushManager.getSubscription();
+      if (sub){ await envia('DELETE', sub); await sub.unsubscribe(); rotulo(false); aviso('Pronto, não vou mais mandar recados.'); }
+      else if (await Notification.requestPermission() !== 'granted') aviso('As notificações estão bloqueadas.');
+      else {
+        const {chave} = await (await fetch(RECADOS_API)).json();
+        const bytes = Uint8Array.from(atob(chave.replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0));
+        sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:bytes});
+        try { await envia('POST', sub); } catch (e){ await sub.unsubscribe(); throw e; }
+        rotulo(true); aviso('💌 Combinado! Vou te mandar recados.');
+      }
+    } catch { aviso('Não deu certo agora. Tente de novo.'); }
+    botao.disabled = false;
+  };
+})();
+
+/* ===== ZAP DO ROBÔ ===== */
+const API = 'https://robo.gracanunes848.workers.dev';   // cole aqui o endereço do seu Worker, ex: https://robo.seunome.workers.dev
+const $ = id => document.getElementById(id);
+const guardar = (k,v) => { try { localStorage.setItem(k,v); } catch {} };
+const ler = k => { try { return localStorage.getItem(k); } catch { return null; } };
+let quem = ler('quem');
+if (!quem){ quem = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2,'0')).join(''); guardar('quem',quem); }
+let minhaConv = API ? ler('conv') : 'teste', aberta = null, mudo = false, primeira = true, novasNaoVistas = 0, avisoT = 0;
+const conhecidas = new Set(), respondidas = new Set(), testes = [];
+
+function avisar(texto){
+  $('aviso').textContent = texto; $('aviso').hidden = false;
+  clearTimeout(avisoT); avisoT = setTimeout(() => $('aviso').hidden = true, 5000);
+  if (!mudo && navigator.vibrate) navigator.vibrate([150,80,150]);
+}
+function receber(lista){
+  const proc = processar(lista); todas = lista; mensagens = proc.visiveis; estadosConv = proc.conv; perfilAtual = proc.perfil; carregou = true;
+  const agoraT = Date.now()/1000;
+  for (const m of lista){
+    if (!conhecidas.has(m.id)){
+      conhecidas.add(m.id);
+      if (!primeira && $('zap').hidden) novasNaoVistas++;
+    }
+    if (respostaDe(m, agoraT) && !respondidas.has(m.id)){
+      respondidas.add(m.id);
+    }
+  }
+  primeira = false; pintar();
+}
+async function atualizar(){
+  if (!API){
+    const t = Date.now()/1000;
+    receber(testes.map(m => ({...m, resposta: t >= m.ler+12 ? m.depois : null})));
+  } else if (!document.hidden){
+    try { receber((await (await fetch(API)).json()).msgs); } catch {}
+  }
+}
+if (!JV.ativo){ setInterval(atualizar, API ? 15000 : 2000); atualizar(); }
+
+function el(tag, classe, texto){
+  const e = document.createElement(tag); e.className = classe || ''; if (texto) e.textContent = texto; return e;
+}
+function pintar(){
+  $('abrir').textContent = '💬 Zap do Robô' + (novasNaoVistas ? ' (' + novasNaoVistas + ')' : '');
+  if ($('zap').hidden) return;
+  const lista = $('lista'); lista.textContent = '';
+  const convs = new Map();
+  todas.forEach(m => { convs.delete(m.conv); convs.set(m.conv, [...(convs.get(m.conv) || todas.filter(x => x.conv === m.conv))]); });
+  const minha = aberta === 'nova' || (aberta && aberta === minhaConv);
+  $('voltar').hidden = !aberta;
+  const bloqAte = minha ? bloqueioDe(aberta === 'nova' ? minhaConv : aberta, Date.now()/1000) : 0;
+  $('escrever').hidden = !minha || !!bloqAte;
+  $('bloqueio').hidden = !bloqAte;
+  if (bloqAte) $('bloqueio').textContent = bloqAte === Infinity ? '🚫 O robô bloqueou você para sempre.' : '🚫 O robô bloqueou você até ' + new Date(bloqAte*1000).toLocaleString('pt-BR', {dateStyle:'short', timeStyle:'short'}) + '.';
+  $('titulo').textContent = !aberta ? 'Zap do Robô' : minha ? 'Minha conversa' : 'Conversa de ' + (convs.get(aberta)?.[0].nome || '');
+  if (!aberta){
+    const b = el('button','conversa nova', '✏️ Minha conversa');
+    b.onclick = () => { aberta = minhaConv || 'nova'; pintar(); };
+    lista.append(b);
+    [...convs].reverse().forEach(([id,ms]) => {
+      const u = ms[ms.length-1], c = el('button','conversa');
+      c.append(el('b','',ms[0].nome), el('span','',bloqueioDe(id, Date.now()/1000) ? '🚫 bloqueado pelo robô' : respostaDe(u, Date.now()/1000) ? '🤖 ' + respostaDe(u, Date.now()/1000) : u.texto));
+      c.onclick = () => { aberta = id; pintar(); };
+      lista.append(c);
+    });
+    return;
+  }
+  const t = Date.now()/1000;
+  (convs.get(aberta) || []).forEach(m => {
+    lista.append(el('div','bolha pessoa',m.texto));
+    if (m.ignorada){ lista.append(el('small','','🚫 o robô ignorou (bloqueado)')); return; }
+    const resp = respostaDe(m, t);
+    if (resp) lista.append(el('div','bolha robo',resp));
+    const p = !m.ins && t >= m.ler + 16 && pesquisar(m);
+    if (p && p.pronto) lista.append(el('div','bolha robo','🔎 ' + p.resposta + (p.titulo ? ' (Wikipédia)' : '')));
+    else if (!resp) lista.append(el('small','', t >= m.ler ? 'robô está digitando...' : '✓ entregue, ele ainda não viu'));
+  });
+  lista.scrollTop = lista.scrollHeight;
+}
+$('abrir').onclick = () => { $('zap').hidden = false; novasNaoVistas = 0; aberta = null; pintar(); };
+$('fechar').onclick = () => { $('zap').hidden = true; };
+$('voltar').onclick = () => { aberta = null; pintar(); };
+$('som').onclick = () => { mudo = !mudo; $('som').textContent = mudo ? '🔕' : '🔔'; };
+$('apelido').value = ler('nome') || '';
+$('escrever').onsubmit = async ev => {
+  ev.preventDefault();
+  const nome = $('apelido').value.trim(), texto = $('texto').value.trim();
+  if (!nome || !texto) return avisar('Escreva seu apelido e a mensagem');
+  if (bloqueioDe(minhaConv, Date.now()/1000)) return avisar('O robô bloqueou você 🚫');
+  guardar('nome',nome);
+  if (!API){   // modo de teste: só neste aparelho, sem Gemini
+    const t = Date.now()/1000;
+    testes.push({id:testes.length+1, conv:'teste', nome, texto, em:t, ler:Math.ceil((t+25)/20)*20+12,
+                 depois:'Oi, ' + nome + '! Ainda estou em modo de teste, mas vi sua mensagem.'});
+    aberta = 'teste';
+  } else {
+    const botao = $('escrever').querySelector('button'); botao.disabled = true;
+    try {
+      const r = await (await fetch(API, {method:'POST', headers:{'Content-Type':'application/json'},
+                                          body:JSON.stringify({quem,nome,texto,humor:humorCache?.humor || null,personalidade:perfil().rotulo})})).json();
+      botao.disabled = false;
+      if (r.erro) return avisar(r.erro);
+      minhaConv = aberta = r.conv; guardar('conv', r.conv);
+    } catch { botao.disabled = false; return avisar('Não consegui enviar agora'); }
+  }
+  $('texto').value = ''; atualizar();
+};
+</script>
+</body>
+</html>
