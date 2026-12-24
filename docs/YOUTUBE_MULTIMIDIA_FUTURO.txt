@@ -1,0 +1,38 @@
+JARVIS — CENTRAL MULTIMÍDIA
+
+IMPLEMENTADO NESTA ETAPA
+- Janela interna para pesquisa de vídeos/músicas do YouTube.
+- WebView com reprodução controlada pelo próprio YouTube.
+- Equalizador visual animado (barras).
+- Fechamento da janela sem encerrar a sessão principal do Jarvis.
+- Interface holográfica escura com detalhes ciano.
+
+COMANDOS DE VOZ (EXEMPLOS)
+- "Jarvis, abrir YouTube"
+- "Jarvis, pesquisar vídeos de carros"
+- "Jarvis, tocar música de [artista]"
+- "Jarvis, procurar músicas de rock"
+
+LIMITES IMPORTANTES
+- A janela pesquisa conteúdo no YouTube; a reprodução, login, anúncios e disponibilidade
+  são controlados pelo YouTube.
+- Reprodução automática fica desativada até interação do usuário.
+- Não existe download de vídeos/áudio nem extração de conteúdo.
+- As barras atuais são um equalizador visual animado, não uma medição real do áudio.
+
+RESERVA PARA O FUTURO — LETRAS
+Não implementar ainda. Manter módulo independente para:
+1. Obter letras por fonte licenciada/autorizada.
+2. Sincronizar linhas por timestamp quando houver dados confiáveis.
+3. Exibir modo karaokê opcional, sem bloquear vídeo ou áudio.
+4. Tratar ausência de letra/sincronização sem quebrar o player.
+5. Nunca embutir letras protegidas no código ou baixar de fontes não autorizadas.
+
+ARQUIVOS
+- app/src/main/java/com/jarvis/mobile/YoutubeMediaWindow.kt
+- app/src/main/java/com/jarvis/mobile/MainActivity.kt
+- README.md
+
+PRÓXIMA EVOLUÇÃO SUGERIDA
+Player nativo com fila, mini-player persistente, controle de volume/seek e integração
+de equalizador real via Android AudioEffect quando a fonte de áudio permitir.

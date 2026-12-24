@@ -1,0 +1,10 @@
+Jarvis Mobile - v1.17.0
+Ativação: dizer "Jarvis" (microfone sempre aberto, app aberto). Duas palmas existem mas ficam desligadas (CLAP_ENABLED = false). Sem PIN e sem identificação.
+Conversa: contínua; 12 s sem falar volta ao descanso; "Jarvis desligar" desliga; dizer "pare" ou tocar no núcleo interrompe; segurar para tudo.
+Respostas: faladas e mostradas em pop-ups holográficos (título + resumo), que somem em 8 s ou ao arrastar para o lado.
+Interface: núcleo holográfico (Holo.kt), fundo e moldura nas janelas.
+Roteamento de um pedido: comandos diretos (agenda, clima, câmera, QR, arquivos...) -> ferramentas do celular (Tools.kt) -> APIs públicas -> Gemini (que também pode escolher uma ferramenta).
+Personalidade: mordomo de IA cortês e discreto (Personality.kt).
+Memória: salva no aparelho por voz (MemoryStore.kt) com busca por semelhança (Semantic.kt).
+IA: Gemini Flash. Stack: Kotlin + Jetpack Compose. APK pelo GitHub Actions.
+Próxima fase: ver docs/ESTADO_DO_PROJETO.md.
